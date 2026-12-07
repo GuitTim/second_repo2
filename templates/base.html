@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>{% block title %}Планировщик событий{% endblock %}</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+    <div><strong>Planner UI (FastAPI + Jinja2)</strong></div>
+    <nav>
+        <a href="/ui/events">События</a>
+        <a href="/ui/login">Вход</a>
+        <a href="/ui/signup">Регистрация</a>
+        <a href="/docs">Swagger</a>
+    </nav>
+</header>
+<div class="container">
+    {% block content %}{% endblock %}
+</div>
+</body>
+</html>

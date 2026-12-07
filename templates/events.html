@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Список событий — Планировщик{% endblock %}
+{% block content %}
+<div class="grid">
+    <div>
+        <h2>Запланированные события</h2>
+        {% if events %}
+            {% for ev in events %}
+            <div class="card">
+                <h3><a href="/ui/events/{{ ev.id }}">{{ ev.title }}</a></h3>
+                <p><strong>Место:</strong> {{ ev.location }}</p>
+                <p>{{ ev.description }}</p>
+                {% if ev.image %}
+                <p><small>Изображение: {{ ev.image }}</small></p>
+                {% endif %}
+                <div>
+                    {% for t in ev.tags %}
+                    <span class="tag">#{{ t }}</span>
+                    {% endfor %}
+                </div>
+                <p><a class="btn" href="/ui/events/{{ ev.id }}">Открыть / изменить</a></p>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="card">
+                <p>Событий пока нет. Добавьте первое событие с помощью формы справа.</p>
+            </div>
+        {% endif %}
+    </div>
+
+    <div>
+        <h2>Добавить событие</h2>
+        <div class="card">
+            <form method="post" action="/ui/events/new">
+                <label>Название</label>
+                <input type="text" name="title" required placeholder="Встреча по FastAPI">
+
+                <label>Ссылка на изображение</label>
+                <input type="text" name="image" value="https://linktomyimage.com/image.png" required>
+
+                <label>Место проведения</label>
+                <input type="text" name="location" required placeholder="Онлайн / Аудитория 305">
+
+                <label>Теги (через запятую)</label>
+                <input type="text" name="tags" placeholder="python, fastapi, jinja2">
+
+                <label>Описание</label>
+                <textarea name="description" rows="4" required placeholder="Краткое описание события"></textarea>
+
+                <button type="submit">Создать событие</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

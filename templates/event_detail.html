@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}{{ event.title }} — Событие{% endblock %}
+{% block content %}
+<p><a href="/ui/events">← Назад ко всем событиям</a></p>
+
+<div class="card">
+    <h2>{{ event.title }}</h2>
+    <p><strong>ID документа:</strong> {{ event.id }}</p>
+    <p><strong>Место:</strong> {{ event.location }}</p>
+    <p><strong>Описание:</strong> {{ event.description }}</p>
+    <p><strong>Изображение:</strong> {{ event.image }}</p>
+    <div>
+        {% for t in event.tags %}
+        <span class="tag">#{{ t }}</span>
+        {% endfor %}
+    </div>
+</div>
+
+<div class="card">
+    <h3>Обновить событие</h3>
+    <form method="post" action="/ui/events/{{ event.id }}/update">
+        <label>Название</label>
+        <input type="text" name="title" value="{{ event.title }}">
+
+        <label>Место проведения</label>
+        <input type="text" name="location" value="{{ event.location }}">
+
+        <label>Описание</label>
+        <textarea name="description" rows="3">{{ event.description }}</textarea>
+
+        <button type="submit">Сохранить изменения</button>
+    </form>
+
+    <form method="post" action="/ui/events/{{ event.id }}/delete" style="margin-top: 10px;">
+        <button type="submit" class="danger">Удалить событие</button>
+    </form>
+</div>
+{% endblock %}

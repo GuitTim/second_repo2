@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Регистрация — Планировщик{% endblock %}
+{% block content %}
+<div class="card" style="max-width: 460px; margin: 0 auto;">
+    <h2>Регистрация пользователя</h2>
+    {% if error %}
+    <div class="alert">{{ error }}</div>
+    {% endif %}
+    {% if message %}
+    <div class="alert success">{{ message }}</div>
+    {% endif %}
+    <form method="post" action="/ui/signup">
+        <label>Email</label>
+        <input type="email" name="email" required placeholder="user@example.com">
+
+        <label>Пароль</label>
+        <input type="password" name="password" required>
+
+        <button type="submit">Зарегистрироваться</button>
+    </form>
+</div>
+{% endblock %}
