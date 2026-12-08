@@ -1,0 +1,3396 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nara Hei</title>
+    <style>
+        :root {
+            --grid-unit: 24px;
+            --gutter: 16px;
+            --bw: 2px;
+
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --bg-page: #f8fafc;
+            --bg-card: rgba(255, 255, 255, 0.98);
+            --border-color: #cbd5e1;
+            --text-color: #0f172a;
+            --text-muted: #64748b;
+
+            --grid-line: rgba(255, 0, 0, 0.45);
+            --grid-fill: rgba(255, 0, 0, 0.07);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-page);
+            color: var(--text-color);
+            position: relative;
+            min-height: 100vh;
+            font-size: 16px;
+            line-height: var(--grid-unit);
+            padding-top: var(--grid-unit);
+            padding-bottom: calc(var(--grid-unit) * 2);
+        }
+
+        .grid-overlay {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 100;
+            display: none;
+        }
+
+        .grid-overlay.active {
+            display: block;
+        }
+
+        .grid-rows {
+            position: absolute;
+            inset: 0;
+            background-image: linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+            background-size: 100% var(--grid-unit);
+        }
+
+        .grid-columns {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 var(--gutter);
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            column-gap: var(--gutter);
+        }
+
+        .grid-col {
+            height: 100%;
+            background: var(--grid-fill);
+            border-left: 1px solid var(--grid-line);
+            border-right: 1px solid var(--grid-line);
+        }
+
+        .floating-controls {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            z-index: 1000;
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .grid-toggle, .log-toggle {
+            background: #0f172a;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 0 16px;
+            height: 48px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            transition: background 0.15s ease;
+        }
+
+        .grid-toggle:hover, .log-toggle:hover { background: #1e293b; }
+        .grid-toggle.active { background: #dc2626; }
+        .log-toggle.active { background: var(--primary); }
+
+        .log-drawer {
+            position: fixed;
+            bottom: 84px;
+            right: 24px;
+            width: 540px;
+            max-width: calc(100vw - 48px);
+            height: 320px;
+            background: #0f172a;
+            color: #e2e8f0;
+            border: 2px solid #334155;
+            border-radius: 10px;
+            z-index: 1001;
+            display: none;
+            flex-direction: column;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.35);
+            overflow: hidden;
+        }
+
+        .log-drawer.open {
+            display: flex;
+        }
+
+        .log-drawer-header {
+            background: #1e293b;
+            padding: 8px 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #334155;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .log-drawer-actions {
+            display: flex;
+            gap: 6px;
+        }
+
+        .log-drawer-btn {
+            background: #334155;
+            color: #f8fafc;
+            border: none;
+            border-radius: 4px;
+            padding: 4px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+
+        .log-drawer-btn:hover { background: #475569; }
+        .log-drawer-btn.save { background: #16a34a; }
+        .log-drawer-btn.save:hover { background: #15803d; }
+
+        .log-drawer-body {
+            flex: 1;
+            padding: 10px 12px;
+            overflow-y: auto;
+            font-family: Consolas, Monaco, "Courier New", monospace;
+            font-size: 11.5px;
+            line-height: 1.45;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        .log-line {
+            padding: 4px 0;
+            border-bottom: 1px solid rgba(51, 65, 85, 0.6);
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 var(--gutter);
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            column-gap: var(--gutter);
+            row-gap: var(--grid-unit);
+            position: relative;
+            z-index: 2;
+        }
+
+        h1, h2, h3, h4 {
+            font-weight: 700;
+            color: var(--text-color);
+            display: flex;
+            align-items: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        h2 { font-size: 20px; height: calc(var(--grid-unit) * 2); line-height: calc(var(--grid-unit) * 2); }
+        h3 { font-size: 18px; height: var(--grid-unit); line-height: var(--grid-unit); }
+        h4 { font-size: 16px; height: var(--grid-unit); line-height: var(--grid-unit); }
+
+        p, label, span { line-height: var(--grid-unit); }
+
+        header {
+            grid-column: span 12;
+            background: var(--bg-card);
+            height: calc(var(--grid-unit) * 3);
+            padding: 0 calc(var(--gutter) - var(--bw));
+            border: var(--bw) solid var(--border-color);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: var(--gutter);
+        }
+
+        .logo {
+            font-weight: 800;
+            font-size: 20px;
+            color: var(--primary);
+            cursor: pointer;
+            letter-spacing: -0.5px;
+            display: flex;
+            align-items: center;
+            line-height: 1;
+            white-space: nowrap;
+        }
+
+        nav {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            overflow-x: auto;
+        }
+
+        nav button {
+            background: #f1f5f9;
+            border: var(--bw) solid var(--border-color);
+            padding: 0 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 14px;
+            height: calc(var(--grid-unit) * 2);
+            color: var(--text-color);
+            transition: all 0.15s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+            white-space: nowrap;
+        }
+
+        nav button.active,
+        nav button:hover {
+            background: var(--primary);
+            color: #ffffff;
+            border-color: var(--primary);
+        }
+
+        .search-bar-block {
+            grid-column: span 12;
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            column-gap: var(--gutter);
+            row-gap: var(--grid-unit);
+            align-items: start;
+        }
+
+        .col-2  { grid-column: span 2; }
+        .col-3  { grid-column: span 3; }
+        .col-7  { grid-column: span 7; }
+        .col-10 { grid-column: span 10; }
+
+        .search-input,
+        .search-select,
+        .form-input {
+            width: 100%;
+            height: calc(var(--grid-unit) * 2);
+            padding: 0 12px;
+            border: var(--bw) solid var(--border-color);
+            border-radius: 6px;
+            font-size: 14px;
+            outline: none;
+            background: #ffffff;
+            color: var(--text-color);
+            line-height: 1;
+        }
+
+        .search-input:focus,
+        .search-select:focus,
+        .form-input:focus {
+            border-color: var(--primary);
+        }
+
+        .btn {
+            background: var(--primary);
+            color: white;
+            border: var(--bw) solid var(--primary);
+            height: calc(var(--grid-unit) * 2);
+            padding: 0 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.15s ease;
+            white-space: nowrap;
+            line-height: 1;
+        }
+
+        .btn:hover {
+            background: var(--primary-hover);
+            border-color: var(--primary-hover);
+        }
+
+        .btn-full { width: 100%; }
+
+        .btn-secondary {
+            background: #f1f5f9;
+            color: var(--text-color);
+            border: var(--bw) solid var(--border-color);
+        }
+
+        .btn-secondary:hover {
+            background: #e2e8f0;
+            border-color: var(--border-color);
+        }
+
+        .btn-success {
+            background: #16a34a;
+            color: #ffffff;
+            border: var(--bw) solid #16a34a;
+        }
+
+        .btn-success:hover {
+            background: #15803d;
+            border-color: #15803d;
+        }
+
+        .btn-active-tab {
+            background: var(--primary);
+            color: #ffffff;
+            border: var(--bw) solid var(--primary);
+        }
+
+        .btn-active-tab:hover {
+            background: var(--primary-hover);
+            border-color: var(--primary-hover);
+        }
+
+        .btn-sm {
+            height: var(--grid-unit);
+            padding: 0 12px;
+            font-size: 12px;
+            border-radius: 4px;
+        }
+
+        .page {
+            display: none;
+            grid-column: span 12;
+        }
+
+        .page.active {
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            column-gap: var(--gutter);
+            row-gap: var(--grid-unit);
+            align-content: start;
+        }
+
+        .block {
+            background: var(--bg-card);
+            border: var(--bw) solid var(--border-color);
+            border-radius: 8px;
+            padding: calc(var(--grid-unit) - var(--bw)) calc(var(--gutter) - var(--bw));
+            display: flex;
+            flex-direction: column;
+            gap: var(--grid-unit);
+            min-width: 0;
+        }
+
+        .block-center { align-items: center; text-align: center; }
+        .block-left   { align-items: flex-start; text-align: left; }
+
+        .h-120 { height: calc(var(--grid-unit) * 5); }
+        .h-216 { height: calc(var(--grid-unit) * 9); }
+        .h-288 { height: calc(var(--grid-unit) * 12); }
+        .h-336 { height: calc(var(--grid-unit) * 14); }
+        .min-h-288 { min-height: calc(var(--grid-unit) * 12); }
+
+        .filter-block { gap: 0; justify-content: space-between; }
+
+        .filter-item {
+            height: var(--grid-unit);
+            display: flex;
+            align-items: center;
+        }
+
+        .filter-item label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+        }
+
+        .field { width: 100%; }
+
+        .product-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            column-gap: var(--gutter);
+            row-gap: var(--grid-unit);
+            align-content: start;
+        }
+
+        .product-card {
+            background: var(--bg-card);
+            border: var(--bw) solid var(--border-color);
+            border-radius: 8px;
+            padding: calc(var(--grid-unit) - var(--bw)) calc(var(--gutter) - var(--bw));
+            display: flex;
+            flex-direction: column;
+            gap: var(--grid-unit);
+            height: calc(var(--grid-unit) * 7);
+            min-width: 0;
+        }
+
+        .empty-catalog-card {
+            grid-column: span 3;
+            background: var(--bg-card);
+            border: var(--bw) solid var(--border-color);
+            border-radius: 8px;
+            padding: calc(var(--grid-unit) - var(--bw)) calc(var(--gutter) - var(--bw));
+            display: flex;
+            flex-direction: column;
+            gap: var(--grid-unit);
+            align-items: flex-start;
+        }
+
+        .card-actions {
+            display: flex;
+            gap: 8px;
+            width: 100%;
+            height: var(--grid-unit);
+        }
+
+        .card-actions .grow { flex: 1; }
+
+        .row-actions {
+            display: flex;
+            gap: 8px;
+            width: 100%;
+        }
+
+        .stack {
+            display: flex;
+            flex-direction: column;
+            gap: var(--grid-unit);
+            width: 100%;
+        }
+
+        .form-stack { max-width: 440px; }
+
+        .checkbox-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            height: var(--grid-unit);
+        }
+
+        .section-header-row {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .compare-container {
+            width: 100%;
+            overflow-x: auto;
+            border-radius: 6px;
+            background: #ffffff;
+            outline: var(--bw) solid var(--border-color);
+            outline-offset: calc(var(--bw) * -1);
+        }
+
+        .compare-table {
+            border-collapse: separate;
+            border-spacing: 0;
+            width: 100%;
+            min-width: 640px;
+            text-align: left;
+            font-size: 14px;
+        }
+
+        .compare-table th,
+        .compare-table td {
+            border-right: 1px solid var(--border-color);
+            border-bottom: 1px solid var(--border-color);
+            padding: 0 16px;
+            height: calc(var(--grid-unit) * 2);
+            vertical-align: middle;
+            min-width: 180px;
+        }
+
+        .compare-table tr > :last-child { border-right: 0; }
+        .compare-table tbody tr:last-child > * { border-bottom: 0; }
+
+        .compare-table th {
+            background-color: #f8fafc;
+            font-weight: 700;
+        }
+
+        .merchant-list {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: var(--grid-unit);
+        }
+
+        .merchant-row {
+            display: grid;
+            grid-template-columns: 1fr 140px 120px;
+            align-items: center;
+            padding: 0 calc(var(--gutter) - var(--bw));
+            height: calc(var(--grid-unit) * 2);
+            border: var(--bw) solid var(--border-color);
+            border-radius: 6px;
+            background: #ffffff;
+        }
+
+        .merchant-row.two-cols { grid-template-columns: 1fr 240px; }
+
+        .watchlist-actions {
+            display: flex;
+            gap: 8px;
+            justify-content: flex-end;
+            align-items: center;
+        }
+
+        .grid-3  { grid-column: span 3; }
+        .grid-6  { grid-column: span 6; }
+        .grid-9  { grid-column: span 9; }
+        .grid-12 { grid-column: span 12; }
+
+        .price-tag {
+            font-size: 18px;
+            font-weight: 700;
+            color: #16a34a;
+            height: var(--grid-unit);
+            line-height: var(--grid-unit);
+            display: flex;
+            align-items: center;
+        }
+
+        .text-muted {
+            color: var(--text-muted);
+            font-size: 14px;
+            height: var(--grid-unit);
+            line-height: var(--grid-unit);
+            display: flex;
+            align-items: center;
+        }
+
+        footer {
+            grid-column: span 12;
+            background: #0f172a;
+            color: #f8fafc;
+            height: calc(var(--grid-unit) * 3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0 16px;
+            text-align: center;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+
+        @media (max-width: 868px) {
+            header { height: auto; min-height: calc(var(--grid-unit) * 3); }
+            .col-2, .col-3, .col-7, .col-10,
+            .grid-3, .grid-6, .grid-9 {
+                grid-column: span 12;
+            }
+            .product-grid { grid-template-columns: 1fr; }
+            .empty-catalog-card { grid-column: span 1; }
+            .merchant-row,
+            .merchant-row.two-cols {
+                grid-template-columns: 1fr;
+                height: auto;
+                min-height: calc(var(--grid-unit) * 2);
+            }
+            .h-216, .h-288, .h-336, .min-h-288 { height: auto; min-height: 0; }
+        }
+    
+        .search-input-wrap {
+            position: relative;
+            min-width: 0;
+        }
+
+        .search-input-wrap .search-input,
+        .search-input-wrap .form-input {
+            width: 100%;
+        }
+
+        .recent-search-dropdown {
+            position: absolute;
+            top: calc(100% + 4px);
+            left: 0;
+            right: 0;
+            background: #ffffff;
+            border: var(--bw) solid var(--primary);
+            border-radius: 6px;
+            box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
+            z-index: 200;
+            display: none;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .recent-search-dropdown.open {
+            display: flex;
+        }
+
+        .recent-search-header {
+            padding: 4px 12px;
+            background: #f1f5f9;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-muted);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .recent-search-item {
+            padding: 0 12px;
+            height: calc(var(--grid-unit) * 1.5);
+            min-height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            cursor: pointer;
+            font-size: 13px;
+            border-bottom: 1px solid #e2e8f0;
+            background: #ffffff;
+            color: var(--text-color);
+            text-align: left;
+            width: 100%;
+            border-top: none;
+            border-left: none;
+            border-right: none;
+        }
+
+        .recent-search-item:last-child {
+            border-bottom: none;
+        }
+
+        .recent-search-item:hover,
+        .recent-search-item:focus {
+            background: #eff6ff;
+            outline: none;
+        }
+
+        .recent-search-query {
+            font-weight: 600;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .recent-search-meta {
+            font-size: 12px;
+            color: var(--text-muted);
+            white-space: nowrap;
+        }
+
+    
+        .catalog-toolbar {
+            grid-column: span 12;
+            background: var(--bg-card);
+            border: var(--bw) solid var(--border-color);
+            border-radius: 8px;
+            padding: 0 calc(var(--gutter) - var(--bw));
+            min-height: calc(var(--grid-unit) * 2);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .catalog-toolbar-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .catalog-sort-select {
+            height: var(--grid-unit);
+            padding: 0 10px;
+            border: var(--bw) solid var(--border-color);
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            background: #ffffff;
+            color: var(--text-color);
+            cursor: pointer;
+        }
+
+        .product-grid.list-mode {
+            grid-template-columns: 1fr;
+        }
+
+        .product-grid.list-mode .product-card {
+            height: auto;
+            min-height: calc(var(--grid-unit) * 3);
+            flex-direction: row;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+        }
+
+        .product-grid.list-mode .card-actions {
+            width: auto;
+            height: auto;
+        }
+
+        .product-grid.list-mode .empty-catalog-card {
+            grid-column: span 1;
+        }
+
+        .chart-card {
+            height: auto !important;
+            min-height: calc(var(--grid-unit) * 10);
+        }
+
+        .chart-header {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .period-buttons {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .period-btn {
+            height: var(--grid-unit);
+            padding: 0 10px;
+            font-size: 12px;
+            font-weight: 700;
+            border-radius: 4px;
+            border: var(--bw) solid var(--border-color);
+            background: #f1f5f9;
+            color: var(--text-color);
+            cursor: pointer;
+        }
+
+        .period-btn.active {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: #ffffff;
+        }
+
+        .chart-canvas-wrap {
+            width: 100%;
+            position: relative;
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 8px;
+        }
+
+        #priceHistoryCanvas {
+            width: 100%;
+            height: 192px;
+            display: block;
+            cursor: crosshair;
+        }
+
+        .chart-summary-row {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            font-size: 13px;
+        }
+
+        .app-notice {
+            position: fixed;
+            top: 24px;
+            right: 24px;
+            max-width: 380px;
+            background: #0f172a;
+            color: #f8fafc;
+            border: 2px solid var(--primary);
+            border-radius: 8px;
+            padding: 12px 16px;
+            font-size: 13px;
+            font-weight: 600;
+            line-height: 1.4;
+            z-index: 1050;
+            box-shadow: 0 10px 24px rgba(15, 23, 42, 0.25);
+            display: none;
+        }
+
+        .app-notice.show {
+            display: block;
+        }
+
+    
+        .product-specs-grid {
+            width: 100%;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px 16px;
+            font-size: 14px;
+        }
+
+        .product-spec-item {
+            padding: 6px 10px;
+            background: #f8fafc;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .gallery-thumbs {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .gallery-thumb-btn {
+            height: var(--grid-unit);
+            padding: 0 10px;
+            font-size: 12px;
+            font-weight: 600;
+            border-radius: 4px;
+            border: var(--bw) solid var(--border-color);
+            background: #f1f5f9;
+            color: var(--text-color);
+            cursor: pointer;
+        }
+
+        .gallery-thumb-btn.active {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: #ffffff;
+        }
+
+        .target-alert-box {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            padding: 8px 12px;
+            background: #f8fafc;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+        }
+
+        .target-alert-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .target-price-input {
+            width: 110px;
+            height: var(--grid-unit);
+            padding: 0 8px;
+            border: var(--bw) solid var(--border-color);
+            border-radius: 4px;
+            font-size: 13px;
+            background: #ffffff;
+            color: var(--text-color);
+        }
+
+        .log-summary-bar {
+            background: #172033;
+            padding: 6px 12px;
+            border-bottom: 1px solid #334155;
+            font-size: 12px;
+            color: #cbd5e1;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        @media (max-width: 868px) {
+            .product-specs-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+    
+        .search-clear-btn {
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 24px;
+            height: 24px;
+            border: none;
+            border-radius: 4px;
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .search-clear-btn.visible {
+            display: inline-flex;
+        }
+
+        .search-clear-btn:hover {
+            background: #e2e8f0;
+            color: var(--text-color);
+        }
+
+        .search-input-wrap.has-clear .search-input {
+            padding-right: 34px;
+        }
+
+
+        .rec-cycle-btn, .rec-save-btn {
+            background: #0f172a;
+            color: #ffffff;
+            border: none;
+            border-radius: 8px;
+            padding: 0 16px;
+            height: 48px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            transition: background 0.15s ease, opacity 0.15s ease;
+            white-space: nowrap;
+        }
+        .rec-cycle-btn:hover, .rec-save-btn:hover:not(:disabled) {
+            background: #1e293b;
+        }
+        .rec-cycle-btn.is-recording {
+            background: #dc2626;
+        }
+        .rec-cycle-btn.is-recording:hover {
+            background: #b91c1c;
+        }
+        .rec-cycle-btn.is-paused {
+            background: #d97706;
+        }
+        .rec-cycle-btn.is-paused:hover {
+            background: #b45309;
+        }
+        .rec-save-btn {
+            background: #2563eb;
+        }
+        .rec-save-btn:hover:not(:disabled) {
+            background: #1d4ed8;
+        }
+        .rec-save-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+        .rec-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #ffffff;
+            display: inline-block;
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="grid-overlay" id="gridOverlay" aria-hidden="true">
+        <div class="grid-rows"></div>
+        <div class="grid-columns">
+            <div class="grid-col"></div><div class="grid-col"></div><div class="grid-col"></div>
+            <div class="grid-col"></div><div class="grid-col"></div><div class="grid-col"></div>
+            <div class="grid-col"></div><div class="grid-col"></div><div class="grid-col"></div>
+            <div class="grid-col"></div><div class="grid-col"></div><div class="grid-col"></div>
+        </div>
+    </div>
+
+    <div class="container">
+
+        <header>
+            <div class="logo" onclick="showPage('home')">Nara Hei</div>
+            <nav>
+                <button id="btn-home" class="active" onclick="showPage('home')">Главная</button>
+                <button id="btn-catalog" onclick="showPage('catalog')">Каталог</button>
+                <button id="btn-product" onclick="showPage('product')">Карточка товара</button>
+                <button id="btn-favorites" onclick="showPage('favorites')">Избранное (<span id="compare-count">3</span>)</button>
+                <button id="btn-profile" onclick="showPage('profile')">Профиль</button>
+            </nav>
+        </header>
+
+        <div id="page-home" class="page active">
+            <div class="search-bar-block">
+                <select class="search-select col-3" id="home-category-select">
+                    <option>Все категории</option>
+                    <option>Продукты</option>
+                    <option>Бытовая химия</option>
+                    <option>Косметика</option>
+                    <option>Напитки</option>
+                </select>
+                <div class="search-input-wrap col-7" id="home-search-wrap"><input type="text" class="search-input" id="home-search-input" autocomplete="off" placeholder="Поиск товаров среди ритейлеров..."><button type="button" class="search-clear-btn" id="home-search-clear" title="Очистить поиск" onclick="clearPageSearchInput('home')">✕</button>
+                    <div class="recent-search-dropdown" id="home-recent-dropdown" role="listbox"></div></div>
+                <button class="btn col-2" onclick="handleSearch('home')">Найти</button>
+            </div>
+
+            <div class="block block-center grid-12 h-216" style="background: rgba(239, 246, 255, 0.98);">
+                <h2>Умная витрина</h2>
+                <p class="text-muted">Мониторинг выгодных предложений в реальном времени</p>
+                <button class="btn" onclick="showPage('catalog')">Перейти в каталог</button>
+            </div>
+
+            <div class="block block-center grid-3 h-120">
+                <h3>Продукты</h3>
+                <button class="btn btn-secondary btn-sm" onclick="openCategory('Продукты')">Смотреть</button>
+            </div>
+            <div class="block block-center grid-3 h-120">
+                <h3>Бытовая химия</h3>
+                <button class="btn btn-secondary btn-sm" onclick="openCategory('Бытовая химия')">Смотреть</button>
+            </div>
+            <div class="block block-center grid-3 h-120">
+                <h3>Косметика</h3>
+                <button class="btn btn-secondary btn-sm" onclick="openCategory('Косметика')">Смотреть</button>
+            </div>
+            <div class="block block-center grid-3 h-120">
+                <h3>Напитки</h3>
+                <button class="btn btn-secondary btn-sm" onclick="openCategory('Напитки')">Смотреть</button>
+            </div>
+
+            <div class="block block-center grid-12 h-120" style="background: rgba(254, 242, 242, 0.98);">
+                <h3>Горячие скидки дня</h3>
+                <p class="text-muted">Максимальное падение цен за последние 24 часа</p>
+            </div>
+        </div>
+
+        <div id="page-catalog" class="page">
+            <div class="search-bar-block">
+                <select class="search-select col-3" id="catalog-category-select">
+                    <option>Все категории</option>
+                    <option>Продукты</option>
+                    <option>Бытовая химия</option>
+                    <option>Косметика</option>
+                    <option>Напитки</option>
+                </select>
+                <div class="search-input-wrap col-7" id="catalog-search-wrap"><input type="text" class="search-input" id="catalog-search-input" autocomplete="off" placeholder="Поиск товаров в каталоге..."><button type="button" class="search-clear-btn" id="catalog-search-clear" title="Очистить поиск" onclick="clearPageSearchInput('catalog')">✕</button>
+                    <div class="recent-search-dropdown" id="catalog-recent-dropdown" role="listbox"></div></div>
+                <button class="btn col-2" onclick="handleSearch('catalog')">Найти</button>
+            </div>
+
+            <div class="block block-left grid-3 h-336 filter-block" style="background: rgba(248, 250, 252, 0.98);">
+                <h4>Фильтры</h4>
+
+                <div class="filter-item">
+                    <label><input type="checkbox" id="filter-shop-a" checked onchange="handleFilterChange('shop_a', this.checked)"> Магазин А</label>
+                </div>
+                <div class="filter-item">
+                    <label><input type="checkbox" id="filter-shop-b" checked onchange="handleFilterChange('shop_b', this.checked)"> Магазин Б</label>
+                </div>
+                <div class="filter-item">
+                    <label><input type="checkbox" id="filter-shop-c" checked onchange="handleFilterChange('shop_c', this.checked)"> Магазин В</label>
+                </div>
+
+                <div class="field">
+                    <div class="text-muted">Цена от:</div>
+                    <input type="number" class="form-input" id="filter-price-from" value="50">
+                </div>
+
+                <div class="field">
+                    <div class="text-muted">Цена до:</div>
+                    <input type="number" class="form-input" id="filter-price-to" value="2000">
+                </div>
+
+                <button class="btn btn-full" onclick="applyFilters()">Применить</button>
+            </div>
+
+                        <div class="grid-9" style="display: grid; grid-template-columns: repeat(9, 1fr); column-gap: var(--gutter); row-gap: var(--grid-unit); align-content: start;">
+                <div class="catalog-toolbar" style="grid-column: span 9;">
+                    <div class="catalog-toolbar-group">
+                        <span class="text-muted" id="catalog-results-count">Найдено: 0</span>
+                        <select class="catalog-sort-select" id="catalog-sort-select" onchange="handleCatalogSortChange(this.value)">
+                            <option value="popular">По популярности</option>
+                            <option value="price_asc">Сначала дешевле</option>
+                            <option value="price_desc">Сначала дороже</option>
+                            <option value="discount">По скидке</option>
+                        </select>
+                    </div>
+                    <div class="catalog-toolbar-group">
+                        <button type="button" class="btn btn-sm btn-active-tab" id="view-mode-grid-btn" onclick="setCatalogViewMode('grid')">Сетка</button>
+                        <button type="button" class="btn btn-sm btn-secondary" id="view-mode-list-btn" onclick="setCatalogViewMode('list')">Список</button>
+                        <button type="button" class="btn btn-sm btn-secondary" onclick="resetCatalogFilters()">Сбросить</button>
+                    </div>
+                </div>
+                <div class="product-grid" style="grid-column: span 9;" id="catalog-product-grid"></div>
+            </div>
+        </div>
+
+        <div id="page-product" class="page">
+            <div class="block block-center grid-6" style="min-height: calc(var(--grid-unit) * 9);">
+                <h3>Галерея товара</h3>
+                <p class="text-muted" id="product-gallery-caption">Кофе зерновой 1кг — Вид 1 (Упаковка)</p>
+                <div class="gallery-thumbs" id="product-gallery-thumbs">
+                    <button type="button" class="gallery-thumb-btn active" onclick="selectProductGalleryView(0, this)">Упаковка</button>
+                    <button type="button" class="gallery-thumb-btn" onclick="selectProductGalleryView(1, this)">Состав и вес</button>
+                    <button type="button" class="gallery-thumb-btn" onclick="selectProductGalleryView(2, this)">Штрихкод</button>
+                </div>
+            </div>
+            <div class="block block-left grid-6" style="min-height: calc(var(--grid-unit) * 9);">
+                <div>
+                    <h2 id="product-title">Кофе зерновой 1кг</h2>
+                    <div class="price-tag" id="product-min-price">Минимальная цена: 450 ₽</div>
+                    <p class="text-muted" id="product-barcode">Штрихкод: 4601234567890</p>
+                </div>
+                <div class="product-specs-grid" id="product-specs-grid"></div>
+                <div class="target-alert-box">
+                    <span style="font-size: 13px; font-weight: 600;">Оповестить при цене ниже (₽):</span>
+                    <div class="target-alert-controls">
+                        <input type="number" class="target-price-input" id="product-target-price-input" min="1" step="5" value="400">
+                        <button type="button" class="btn btn-sm" onclick="saveProductTargetPrice()">Задать порог</button>
+                    </div>
+                </div>
+                <div class="row-actions">
+                    <button class="btn" id="product-fav-btn">В Избранное</button>
+                    <button class="btn btn-secondary" id="product-compare-btn">+ В сравнение</button>
+                </div>
+            </div>
+
+            <div class="block block-left grid-12">
+                <h3>Сравнение предложений в магазинах</h3>
+                <div class="merchant-list" id="product-merchants-list"></div>
+            </div>
+
+            <div class="block block-left grid-12 chart-card" style="background: rgba(240, 253, 244, 0.98);">
+                <div class="chart-header">
+                    <h3>Динамика цен</h3>
+                    <div class="period-buttons" id="price-period-buttons">
+                        <button type="button" class="period-btn" data-period="1M" onclick="setPriceHistoryPeriod('1M')">1М</button>
+                        <button type="button" class="period-btn active" data-period="3M" onclick="setPriceHistoryPeriod('3M')">3М</button>
+                        <button type="button" class="period-btn" data-period="6M" onclick="setPriceHistoryPeriod('6M')">6М</button>
+                        <button type="button" class="period-btn" data-period="1Y" onclick="setPriceHistoryPeriod('1Y')">1Y</button>
+                        <button type="button" class="period-btn" data-period="ALL" onclick="setPriceHistoryPeriod('ALL')">Всё время</button>
+                    </div>
+                </div>
+                <div class="chart-canvas-wrap">
+                    <canvas id="priceHistoryCanvas" height="192"></canvas>
+                </div>
+                <div class="chart-summary-row">
+                    <span class="text-muted" id="product-price-history">Минимальная цена за период: 420 ₽ | Максимальная: 600 ₽</span>
+                    <span id="price-chart-hover-info" style="font-weight: 600; color: var(--primary);">Наведите на точку графика для просмотра даты и цены</span>
+                </div>
+            </div>
+        </div>
+
+        <div id="page-favorites" class="page">
+            <div class="search-bar-block">
+                <select class="search-select col-3" id="fav-category-select" onchange="handleFavoritesFilter()">
+                    <option>Все категории</option>
+                    <option>Продукты</option>
+                    <option>Бытовая химия</option>
+                    <option>Косметика</option>
+                    <option>Напитки</option>
+                </select>
+                <div class="search-input-wrap col-7" id="fav-search-wrap"><input type="text" class="search-input" id="fav-search-input" autocomplete="off" placeholder="Поиск по сохраненным позициям..."><button type="button" class="search-clear-btn" id="fav-search-clear" title="Очистить поиск" onclick="clearPageSearchInput('fav')">✕</button>
+                    <div class="recent-search-dropdown" id="fav-recent-dropdown" role="listbox"></div></div>
+                <button class="btn col-2" onclick="handleSearch('favorites')">Найти</button>
+            </div>
+
+            <div class="block block-left grid-12" style="background: rgba(250, 245, 255, 0.98);">
+                <div class="section-header-row">
+                    <h2>Таблица сравнения товаров</h2>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="clearCompareList()">Очистить сравнение</button>
+                </div>
+                <p class="text-muted">Сравнивайте товары по нужному вам параметру</p>
+
+                <div class="compare-container">
+                    <table class="compare-table">
+                        <thead>
+                            <tr id="compare-header">
+                                <th>Параметр</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr id="compare-price">
+                                <td><b>Минимальная цена</b></td>
+                            </tr>
+                            <tr id="compare-seller">
+                                <td><b>Продавец</b></td>
+                            </tr>
+                            <tr id="compare-action">
+                                <td><b>Действие</b></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="block block-left grid-12">
+                <h3>Список отслеживания (<span id="watchlist-count">2</span>)</h3>
+                <div class="stack" id="watchlist-container"></div>
+            </div>
+        </div>
+
+        <div id="page-profile" class="page">
+            <div class="search-bar-block">
+                <div class="search-input-wrap col-10" id="profile-search-wrap"><input type="text" class="search-input" id="profile-search-input" autocomplete="off" placeholder="Поиск в настройках и просмотренных товарах..."><button type="button" class="search-clear-btn" id="profile-search-clear" title="Очистить поиск" onclick="clearPageSearchInput('profile')">✕</button>
+                    <div class="recent-search-dropdown" id="profile-recent-dropdown" role="listbox"></div></div>
+                <button class="btn col-2" onclick="handleSearch('profile')">Найти</button>
+            </div>
+
+            <div class="block block-left grid-3 h-288">
+                <h4>Навигация</h4>
+                <div class="stack">
+                    <button id="profile-nav-profile_settings" class="btn btn-active-tab btn-sm" style="justify-content: flex-start;" onclick="switchProfileSection('profile_settings')">Настройки профиля</button>
+                    <button id="profile-nav-notifications" class="btn btn-secondary btn-sm" style="justify-content: flex-start;" onclick="switchProfileSection('notifications')">Уведомления</button>
+                    <button id="profile-nav-history" class="btn btn-secondary btn-sm" style="justify-content: flex-start;" onclick="switchProfileSection('history')">Просмотренные товары</button>
+                </div>
+            </div>
+
+            <div class="block block-left grid-9 min-h-288" id="profile-content-panel"></div>
+        </div>
+
+        <footer>
+            Nara Hei Aggregator &copy; 2026
+        </footer>
+    </div>
+
+    <div class="log-drawer" id="logDrawer">
+        <div class="log-drawer-header">
+            <span>Консоль логов</span>
+            <div class="log-drawer-actions">
+                <button class="log-drawer-btn" type="button" onclick="clearAppLogs()">Очистить</button>
+                <button class="log-drawer-btn" type="button" onclick="toggleLogDrawer(false)">✕</button>
+            </div>
+        </div>
+        <div class="log-summary-bar" id="logSummaryBar">
+            <span id="logSessionSummary">Сессия: активна · Событий: 0</span>
+            <span id="logLastActionSummary">Последнее действие: —</span>
+        </div>
+        <div class="log-drawer-body" id="logDrawerBody"></div>
+    </div>
+
+    <div class="floating-controls">
+        <button class="rec-cycle-btn" id="recCycleBtn" type="button">
+            <span>●</span><span id="recCycleText">Начать запись</span>
+        </button>
+        <button class="rec-save-btn" id="recSaveBtn" type="button" disabled>
+            <span>Остановить и сохранить</span>
+        </button>
+        <button class="log-toggle" id="logToggle" type="button" onclick="toggleLogDrawer()">
+            <span>Логи (<span id="logCountBadge">0</span>)</span>
+        </button>
+        <button class="log-toggle" id="saveLogsQuickBtn" type="button" style="background: #16a34a;" onclick="saveLogsToTxt()">
+            <span>Сохранить логи</span>
+        </button>
+        <button class="grid-toggle" id="gridToggle" type="button" aria-pressed="false" title="Клавиша G">
+            <span id="gridToggleText">Показать сетку</span>
+        </button>
+    </div>
+
+    <script>
+        const naraHeiLogger = {
+            actorId: 'u_tester_01',
+            actorRole: 'customer',
+            sessionId: 'sess_' + Math.random().toString(36).substring(2, 9),
+
+            log(action, objectType, objectId, changes = null, outcome = 'success') {
+                const logEntry = {
+                    timestamp: new Date().toISOString(),
+                    actor: { id: this.actorId, role: this.actorRole },
+                    action: action,
+                    object: { type: objectType, id: objectId },
+                    outcome: outcome,
+                    changes: changes,
+                    context: {
+                        userAgent: navigator.userAgent,
+                        correlationId: this.sessionId,
+                        resolution: `${window.innerWidth}x${window.innerHeight}`
+                    }
+                };
+
+                console.log(JSON.stringify(logEntry));
+
+                window._appLogs = window._appLogs || [];
+                window._appLogs.push(logEntry);
+
+                renderLogDrawer();
+            },
+
+            exportLogsAsText() {
+                return (window._appLogs || []).map(entry => JSON.stringify(entry)).join('\n');
+            }
+        };
+
+        const productsData = [
+            {
+                id: 'coffee-1kg',
+                name: 'Кофе зерновой 1кг',
+                category: 'Продукты',
+                barcode: '4601234567890',
+                minPrice: 450,
+                bestSeller: 'Магазин А',
+                trendText: 'Снижение на 12%',
+                historyText: 'Минимальная цена за месяц: 420 ₽ | Максимальная: 600 ₽',
+                offers: [
+                    { shopKey: 'shop_a', shopName: 'Магазин А', note: 'Бесплатная доставка', price: 450 },
+                    { shopKey: 'shop_b', shopName: 'Магазин Б', note: 'Самовывоз сегодня', price: 510 },
+                    { shopKey: 'shop_c', shopName: 'Магазин В', note: 'В наличии 5 шт.', price: 550 }
+                ]
+            },
+            {
+                id: 'tea-100g',
+                name: 'Чай черный 100г',
+                category: 'Напитки',
+                barcode: '4601234567891',
+                minPrice: 120,
+                bestSeller: 'Магазин Б',
+                trendText: 'Без изменений',
+                historyText: 'Минимальная цена за месяц: 115 ₽ | Максимальная: 160 ₽',
+                offers: [
+                    { shopKey: 'shop_a', shopName: 'Магазин А', note: 'Доставка завтра', price: 135 },
+                    { shopKey: 'shop_b', shopName: 'Магазин Б', note: 'Самовывоз сегодня', price: 120 },
+                    { shopKey: 'shop_c', shopName: 'Магазин В', note: 'В наличии 12 шт.', price: 145 }
+                ]
+            },
+            {
+                id: 'chocolate-dark',
+                name: 'Шоколад темный',
+                category: 'Продукты',
+                barcode: '4601234567892',
+                minPrice: 85,
+                bestSeller: 'Магазин В',
+                trendText: 'Снижение на 7%',
+                historyText: 'Минимальная цена за месяц: 79 ₽ | Максимальная: 110 ₽',
+                offers: [
+                    { shopKey: 'shop_a', shopName: 'Магазин А', note: 'Бесплатная доставка', price: 95 },
+                    { shopKey: 'shop_b', shopName: 'Магазин Б', note: 'Самовывоз сегодня', price: 90 },
+                    { shopKey: 'shop_c', shopName: 'Магазин В', note: 'В наличии 20 шт.', price: 85 }
+                ]
+            },
+            {
+                id: 'gel-dish',
+                name: 'Гель для мытья посуды',
+                category: 'Бытовая химия',
+                barcode: '4601234567893',
+                minPrice: 180,
+                bestSeller: 'Магазин А',
+                trendText: 'Снижение на 5%',
+                historyText: 'Минимальная цена за месяц: 170 ₽ | Максимальная: 230 ₽',
+                offers: [
+                    { shopKey: 'shop_a', shopName: 'Магазин А', note: 'Бесплатная доставка', price: 180 },
+                    { shopKey: 'shop_b', shopName: 'Магазин Б', note: 'Самовывоз сегодня', price: 195 },
+                    { shopKey: 'shop_c', shopName: 'Магазин В', note: 'В наличии 8 шт.', price: 210 }
+                ]
+            },
+            {
+                id: 'cream-hand',
+                name: 'Крем для рук питательный',
+                category: 'Косметика',
+                barcode: '4601234567894',
+                minPrice: 240,
+                bestSeller: 'Магазин Б',
+                trendText: 'Без изменений',
+                historyText: 'Минимальная цена за месяц: 210 ₽ | Максимальная: 290 ₽',
+                offers: [
+                    { shopKey: 'shop_a', shopName: 'Магазин А', note: 'Доставка завтра', price: 260 },
+                    { shopKey: 'shop_b', shopName: 'Магазин Б', note: 'Самовывоз сегодня', price: 240 },
+                    { shopKey: 'shop_c', shopName: 'Магазин В', note: 'В наличии 4 шт.', price: 255 }
+                ]
+            }
+        ];
+
+        let selectedProductId = productsData[0].id;
+
+        let compareList = [
+            { id: 1, productId: 'coffee-1kg', name: 'Кофе зерновой 1кг', category: 'Продукты', price: '450 ₽', seller: 'Магазин А' },
+            { id: 2, productId: 'tea-100g', name: 'Чай черный 100г', category: 'Напитки', price: '120 ₽', seller: 'Магазин Б' },
+            { id: 3, productId: 'chocolate-dark', name: 'Шоколад темный', category: 'Продукты', price: '85 ₽', seller: 'Магазин В' }
+        ];
+
+        let watchlist = [
+            {
+                productId: 'coffee-1kg',
+                name: 'Кофе зерновой 1кг',
+                category: 'Продукты',
+                price: 450,
+                trendText: 'Снижение на 12%',
+                pushEnabled: true,
+                thresholdPercent: 10
+            },
+            {
+                productId: 'tea-100g',
+                name: 'Чай черный 100г',
+                category: 'Напитки',
+                price: 120,
+                trendText: 'Без изменений',
+                pushEnabled: false,
+                thresholdPercent: 10
+            }
+        ];
+
+        let profileState = {
+            activeSection: 'profile_settings',
+            email: 'GlebGGlarion@gmail.com',
+            discountThreshold: 10,
+            emailNotifyEnabled: true,
+            pushNotifyEnabled: true,
+            digestFrequency: 'daily'
+        };
+
+        let searchHistory = [
+            { id: 101, query: 'Кофе зерновой', category: 'Продукты', sourcePage: 'catalog', time: '10:15' },
+            { id: 102, query: 'Чай черный', category: 'Напитки', sourcePage: 'home', time: '10:22' }
+        ];
+
+        function recordSearchHistory(query, category, sourcePage) {
+            if (!query) return;
+            const now = new Date();
+            const hh = String(now.getHours()).padStart(2, '0');
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            searchHistory.unshift({
+                id: Date.now(),
+                query: query,
+                category: category || 'Все категории',
+                sourcePage: sourcePage,
+                time: `${hh}:${mm}`
+            });
+            if (searchHistory.length > 5) {
+                searchHistory.length = 5;
+            }
+            if (profileState.activeSection === 'history') {
+                renderProfileSection();
+            }
+        }
+
+        function switchProfileSection(sectionId) {
+            profileState.activeSection = sectionId;
+
+            ['profile_settings', 'notifications', 'history'].forEach(key => {
+                const btn = document.getElementById(`profile-nav-${key}`);
+                if (btn) {
+                    btn.className = key === sectionId ? 'btn btn-active-tab btn-sm' : 'btn btn-secondary btn-sm';
+                }
+            });
+
+            renderProfileSection();
+            naraHeiLogger.log('click_profile_nav', 'section', sectionId);
+        }
+
+        function renderProfileSection() {
+            const panel = document.getElementById('profile-content-panel');
+            if (!panel) return;
+
+            if (profileState.activeSection === 'profile_settings') {
+                panel.innerHTML = `
+                    <h3>Настройки профиля</h3>
+                    <div class="stack form-stack">
+                        <div>
+                            <div class="text-muted">Email адресат:</div>
+                            <input type="email" class="form-input" id="profile-email" value="${profileState.email}">
+                        </div>
+                        <label class="checkbox-row">
+                            <input type="checkbox" id="profile-notify-checkbox" ${profileState.emailNotifyEnabled ? 'checked' : ''}>
+                            Уведомлять о скидках от ${profileState.discountThreshold}%
+                        </label>
+                        <button class="btn" style="width: 140px;" onclick="saveProfileSettings()">Сохранить</button>
+                    </div>
+                `;
+                return;
+            }
+
+            if (profileState.activeSection === 'notifications') {
+                panel.innerHTML = `
+                    <h3>Уведомления</h3>
+                    <div class="stack form-stack">
+                        <label class="checkbox-row">
+                            <input type="checkbox" id="notif-email-enabled" ${profileState.emailNotifyEnabled ? 'checked' : ''}>
+                            Отправлять отчеты на Email (${profileState.email})
+                        </label>
+                        <label class="checkbox-row">
+                            <input type="checkbox" id="notif-push-enabled" ${profileState.pushNotifyEnabled ? 'checked' : ''}>
+                            Браузерные Push-уведомления при падении цены
+                        </label>
+                        <div>
+                            <div class="text-muted">Порог снижения цены (%):</div>
+                            <input type="number" class="form-input" id="notif-threshold-input" min="1" max="90" value="${profileState.discountThreshold}">
+                        </div>
+                        <div>
+                            <div class="text-muted">Частота сводки:</div>
+                            <select class="search-select" id="notif-frequency-select">
+                                <option value="instant" ${profileState.digestFrequency === 'instant' ? 'selected' : ''}>Мгновенно при изменении цены</option>
+                                <option value="daily" ${profileState.digestFrequency === 'daily' ? 'selected' : ''}>Ежедневный дайджест</option>
+                                <option value="weekly" ${profileState.digestFrequency === 'weekly' ? 'selected' : ''}>Еженедельный отчет</option>
+                            </select>
+                        </div>
+                        <button class="btn" style="width: 220px;" onclick="saveNotificationSettings()">Сохранить уведомления</button>
+                    </div>
+                `;
+                return;
+            }
+
+            if (profileState.activeSection === 'history') {
+                const rowsHtml = viewedHistory.length === 0
+                    ? `<div class="merchant-row two-cols"><div class="text-muted">История просмотренных товаров пуста.</div><div></div></div>`
+                    : viewedHistory.map(item => `
+                        <div class="merchant-row two-cols">
+                            <div><b>${item.name}</b> — от ${item.minPrice} ₽ (${item.bestSeller}, ${item.time})</div>
+                            <div class="watchlist-actions">
+                                <button class="btn btn-sm" onclick="openProduct('${item.productId}')">Открыть товар</button>
+                                <button class="btn btn-secondary btn-sm" onclick="deleteViewedItem('${item.entryId}')">Удалить</button>
+                            </div>
+                        </div>
+                    `).join('');
+
+                panel.innerHTML = `
+                    <div class="section-header-row">
+                        <h3>Просмотренные товары (${viewedHistory.length})</h3>
+                        <button class="btn btn-secondary btn-sm" onclick="clearViewedHistory()">Очистить историю</button>
+                    </div>
+                    <div class="stack">${rowsHtml}</div>
+                `;
+            }
+        }
+
+        function saveNotificationSettings() {
+            const emailEnabled = document.getElementById('notif-email-enabled')?.checked ?? true;
+            const pushEnabled = document.getElementById('notif-push-enabled')?.checked ?? true;
+            const rawThreshold = parseInt(document.getElementById('notif-threshold-input')?.value, 10);
+            const threshold = Number.isFinite(rawThreshold) && rawThreshold >= 1 && rawThreshold <= 90 ? rawThreshold : 10;
+            const frequency = document.getElementById('notif-frequency-select')?.value || 'daily';
+
+            profileState.emailNotifyEnabled = emailEnabled;
+            profileState.pushNotifyEnabled = pushEnabled;
+            profileState.discountThreshold = threshold;
+            profileState.digestFrequency = frequency;
+
+            watchlist.forEach(item => {
+                item.thresholdPercent = threshold;
+            });
+            renderWatchlist();
+
+            naraHeiLogger.log('save_notification_settings', 'user_notifications', naraHeiLogger.actorId, {
+                emailNotifyEnabled: emailEnabled,
+                pushNotifyEnabled: pushEnabled,
+                discountThreshold: threshold,
+                digestFrequency: frequency
+            });
+            alert('Параметры уведомлений сохранены');
+        }
+
+        function repeatSearchFromHistory(historyId) {
+            const item = searchHistory.find(entry => entry.id === historyId);
+            if (!item) return;
+
+            const catSelect = document.getElementById('catalog-category-select');
+            const catSearchInput = document.getElementById('catalog-search-input');
+            if (catSelect) {
+                const exists = Array.from(catSelect.options).some(opt => opt.value === item.category || opt.text === item.category);
+                catSelect.value = exists ? item.category : 'Все категории';
+            }
+            if (catSearchInput) catSearchInput.value = item.query;
+
+            naraHeiLogger.log('repeat_history_search', 'search_query', item.query, { category: item.category });
+            renderCatalog();
+            showPage('catalog');
+        }
+
+        function deleteHistoryItem(historyId) {
+            const removed = searchHistory.find(entry => entry.id === historyId);
+            searchHistory = searchHistory.filter(entry => entry.id !== historyId);
+            renderProfileSection();
+            naraHeiLogger.log('delete_history_item', 'search_query', removed ? removed.query : String(historyId));
+        }
+
+        function clearSearchHistory() {
+            searchHistory = [];
+            renderProfileSection();
+            naraHeiLogger.log('clear_search_history', 'user_history', naraHeiLogger.actorId);
+        }
+
+        function isProductInWatchlist(productId) {
+            return watchlist.some(item => item.productId === productId);
+        }
+
+        function getActiveShopKeys() {
+            const keys = [];
+            if (document.getElementById('filter-shop-a')?.checked) keys.push('shop_a');
+            if (document.getElementById('filter-shop-b')?.checked) keys.push('shop_b');
+            if (document.getElementById('filter-shop-c')?.checked) keys.push('shop_c');
+            return keys;
+        }
+
+        function getFilteredProducts() {
+            const category = document.getElementById('catalog-category-select')?.value || 'Все категории';
+            const query = (document.getElementById('catalog-search-input')?.value || '').trim().toLowerCase();
+            const activeShops = getActiveShopKeys();
+            const rawFrom = parseFloat(document.getElementById('filter-price-from')?.value);
+            const rawTo = parseFloat(document.getElementById('filter-price-to')?.value);
+            const priceFrom = Number.isFinite(rawFrom) ? rawFrom : -Infinity;
+            const priceTo = Number.isFinite(rawTo) ? rawTo : Infinity;
+
+            return productsData
+                .map(product => {
+                    const matchingOffers = product.offers.filter(o =>
+                        activeShops.includes(o.shopKey) && o.price >= priceFrom && o.price <= priceTo
+                    );
+                    if (matchingOffers.length === 0) return null;
+                    const bestOffer = matchingOffers.reduce((min, cur) => cur.price < min.price ? cur : min, matchingOffers[0]);
+                    return {
+                        ...product,
+                        displayPrice: bestOffer.price,
+                        displaySeller: bestOffer.shopName
+                    };
+                })
+                .filter(item => {
+                    if (!item) return false;
+                    const matchesCategory = category === 'Все категории' || item.category === category;
+                    const matchesQuery = !query ||
+                        item.name.toLowerCase().includes(query) ||
+                        item.category.toLowerCase().includes(query);
+                    return matchesCategory && matchesQuery;
+                });
+        }
+
+        function renderCatalog() {
+            const grid = document.getElementById('catalog-product-grid');
+            if (!grid) return;
+
+            const items = getFilteredProducts();
+            if (items.length === 0) {
+                grid.innerHTML = `
+                    <div class="empty-catalog-card">
+                        <h4>Товары не найдены</h4>
+                        <p class="text-muted">Измените параметры фильтрации или поисковый запрос.</p>
+                        <button class="btn btn-secondary btn-sm" onclick="resetCatalogFilters()">Сбросить фильтры</button>
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = items.map(item => `
+                <div class="product-card">
+                    <h4>${item.name}</h4>
+                    <div class="price-tag">от ${item.displayPrice} ₽</div>
+                    <div class="card-actions">
+                        <button class="btn btn-sm grow" onclick="openProduct('${item.id}')">Открыть</button>
+                        <button class="btn btn-secondary btn-sm" onclick="addToCompare('${item.name}', '${item.displayPrice} ₽', '${item.displaySeller}')">+ Сравнить</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function resetCatalogFilters() {
+            document.getElementById('catalog-category-select').value = 'Все категории';
+            document.getElementById('catalog-search-input').value = '';
+            document.getElementById('filter-shop-a').checked = true;
+            document.getElementById('filter-shop-b').checked = true;
+            document.getElementById('filter-shop-c').checked = true;
+            document.getElementById('filter-price-from').value = '50';
+            document.getElementById('filter-price-to').value = '2000';
+            renderCatalog();
+            naraHeiLogger.log('reset_filters', 'filter_form', 'catalog_filters');
+        }
+
+        function openCategory(categoryName) {
+            const catSelect = document.getElementById('catalog-category-select');
+            if (catSelect) {
+                const exists = Array.from(catSelect.options).some(opt => opt.value === categoryName || opt.text === categoryName);
+                catSelect.value = exists ? categoryName : 'Все категории';
+            }
+            renderCatalog();
+            showPage('catalog');
+            naraHeiLogger.log('select_category', 'category', categoryName);
+        }
+
+        function renderProductDetails(productId) {
+            const product = productsData.find(p => p.id === productId) || productsData[0];
+            selectedProductId = product.id;
+
+            const minOffer = product.offers.reduce((min, cur) => cur.price < min.price ? cur : min, product.offers[0]);
+
+            document.getElementById('product-gallery-caption').textContent = product.name;
+            document.getElementById('product-title').textContent = product.name;
+            document.getElementById('product-min-price').textContent = `Минимальная цена: ${minOffer.price} ₽`;
+            document.getElementById('product-barcode').textContent = `Штрихкод: ${product.barcode}`;
+            document.getElementById('product-price-history').textContent = product.historyText;
+
+            const favBtn = document.getElementById('product-fav-btn');
+            const inFav = isProductInWatchlist(product.id);
+            favBtn.textContent = inFav ? 'В Избранном' : 'В Избранное';
+            favBtn.className = inFav ? 'btn btn-success' : 'btn';
+            favBtn.onclick = () => toggleFavoriteProduct(product.id);
+
+            const cmpBtn = document.getElementById('product-compare-btn');
+            cmpBtn.onclick = () => addToCompare(product.name, `${minOffer.price} ₽`, minOffer.shopName);
+
+            const merchantsEl = document.getElementById('product-merchants-list');
+            merchantsEl.innerHTML = product.offers.map(offer => `
+                <div class="merchant-row">
+                    <div><b>${offer.shopName}</b> — ${offer.note}</div>
+                    <div class="price-tag">${offer.price} ₽</div>
+                    <button class="btn btn-sm" onclick="handleMerchantRedirect('${offer.shopName}')">В магазин</button>
+                </div>
+            `).join('');
+        }
+
+        function openProduct(productId) {
+            renderProductDetails(productId);
+            recordViewedProduct(productId);
+            showPage('product');
+            naraHeiLogger.log('open_product', 'product', selectedProductId);
+        }
+
+        function toggleFavoriteProduct(productId) {
+            const product = productsData.find(p => p.id === productId);
+            if (!product) return;
+
+            const existingIdx = watchlist.findIndex(item => item.productId === productId);
+            if (existingIdx !== -1) {
+                watchlist.splice(existingIdx, 1);
+                naraHeiLogger.log('remove_from_favorites', 'product', product.name);
+            } else {
+                const minOffer = product.offers.reduce((min, cur) => cur.price < min.price ? cur : min, product.offers[0]);
+                watchlist.push({
+                    productId: product.id,
+                    name: product.name,
+                    category: product.category,
+                    price: minOffer.price,
+                    trendText: product.trendText,
+                    pushEnabled: true,
+                    thresholdPercent: profileState.discountThreshold
+                });
+                naraHeiLogger.log('add_to_favorites', 'product', product.name, { price: minOffer.price });
+            }
+
+            renderProductDetails(productId);
+            renderWatchlist();
+        }
+
+        function getFilteredFavoritesContext() {
+            const category = document.getElementById('fav-category-select')?.value || 'Все категории';
+            const query = (document.getElementById('fav-search-input')?.value || '').trim().toLowerCase();
+            return { category, query };
+        }
+
+        function renderWatchlist() {
+            const container = document.getElementById('watchlist-container');
+            const countBadge = document.getElementById('watchlist-count');
+            if (!container) return;
+
+            if (countBadge) countBadge.textContent = watchlist.length;
+
+            const { category, query } = getFilteredFavoritesContext();
+            const visibleItems = watchlist.filter(item => {
+                const matchesCategory = category === 'Все категории' || item.category === category;
+                const matchesQuery = !query || item.name.toLowerCase().includes(query);
+                return matchesCategory && matchesQuery;
+            });
+
+            if (visibleItems.length === 0) {
+                container.innerHTML = `
+                    <div class="merchant-row two-cols">
+                        <div class="text-muted">Нет отслеживаемых товаров по выбранным параметрам.</div>
+                        <div class="watchlist-actions">
+                            <button class="btn btn-secondary btn-sm" onclick="resetFavoritesFilters()">Сбросить фильтр</button>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = visibleItems.map(item => `
+                <div class="merchant-row two-cols">
+                    <div><b>${item.name}</b> — ${item.price} ₽ (${item.trendText})</div>
+                    <div class="watchlist-actions">
+                        <button class="btn ${item.pushEnabled ? 'btn-success' : 'btn-secondary'} btn-sm" onclick="togglePushConfig('${item.productId}')">
+                            ${item.pushEnabled ? `Push: Вкл (-${item.thresholdPercent}%)` : 'Настроить Push'}
+                        </button>
+                        <button class="btn btn-secondary btn-sm" onclick="removeFromWatchlist('${item.productId}')">Убрать</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function togglePushConfig(productId) {
+            const item = watchlist.find(entry => entry.productId === productId);
+            if (!item) return;
+
+            item.pushEnabled = !item.pushEnabled;
+            renderWatchlist();
+
+            naraHeiLogger.log('configure_push', 'product', item.name, {
+                pushEnabled: item.pushEnabled,
+                thresholdPercent: item.thresholdPercent
+            });
+        }
+
+        function removeFromWatchlist(productId) {
+            const removed = watchlist.find(item => item.productId === productId);
+            watchlist = watchlist.filter(item => item.productId !== productId);
+            renderWatchlist();
+            if (selectedProductId === productId) {
+                renderProductDetails(productId);
+            }
+            naraHeiLogger.log('remove_from_watchlist', 'product', removed ? removed.name : productId);
+        }
+
+        function resetFavoritesFilters() {
+            const catEl = document.getElementById('fav-category-select');
+            const inputEl = document.getElementById('fav-search-input');
+            if (catEl) catEl.value = 'Все категории';
+            if (inputEl) inputEl.value = '';
+            renderCompareTable();
+            renderWatchlist();
+            naraHeiLogger.log('reset_favorites_filters', 'filter_form', 'favorites_filters');
+        }
+
+        function handleFavoritesFilter() {
+            const { category, query } = getFilteredFavoritesContext();
+            renderCompareTable();
+            renderWatchlist();
+            naraHeiLogger.log('filter_favorites', 'favorites_view', category, { query: query });
+        }
+
+        function renderLogDrawer() {
+            const logs = window._appLogs || [];
+            const badge = document.getElementById('logCountBadge');
+            const body = document.getElementById('logDrawerBody');
+            if (badge) badge.textContent = logs.length;
+            if (body) {
+                body.innerHTML = logs.map(item => `<div class="log-line">${JSON.stringify(item)}</div>`).join('');
+                body.scrollTop = body.scrollHeight;
+            }
+        }
+
+        function toggleLogDrawer(forceState) {
+            const drawer = document.getElementById('logDrawer');
+            const btn = document.getElementById('logToggle');
+            const nextState = typeof forceState === 'boolean' ? forceState : !drawer.classList.contains('open');
+            drawer.classList.toggle('open', nextState);
+            btn.classList.toggle('active', nextState);
+            if (nextState) renderLogDrawer();
+        }
+
+        function clearAppLogs() {
+            window._appLogs = [];
+            renderLogDrawer();
+        }
+
+        async function saveLogsToTxt() {
+            const content = naraHeiLogger.exportLogsAsText();
+            const defaultName = `Logs_${naraHeiLogger.sessionId}.txt`;
+
+            if (window.showSaveFilePicker) {
+                try {
+                    const handle = await window.showSaveFilePicker({
+                        suggestedName: defaultName,
+                        types: [{
+                            description: 'Текстовый файл логов (.txt)',
+                            accept: { 'text/plain': ['.txt'] }
+                        }]
+                    });
+                    const writable = await handle.createWritable();
+                    await writable.write(content);
+                    await writable.close();
+                    return;
+                } catch (err) {
+                    if (err && err.name === 'AbortError') return;
+                }
+            }
+
+            const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = defaultName;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+
+        let viewedHistory = [
+            {
+                entryId: 'vh-init-1',
+                productId: 'coffee-1kg',
+                name: 'Кофе зерновой 1кг',
+                category: 'Продукты',
+                minPrice: 450,
+                bestSeller: 'Магазин А',
+                time: '10:12'
+            },
+            {
+                entryId: 'vh-init-2',
+                productId: 'tea-100g',
+                name: 'Чай черный 100г',
+                category: 'Напитки',
+                minPrice: 120,
+                bestSeller: 'Магазин Б',
+                time: '10:18'
+            }
+        ];
+
+        function recordViewedProduct(productId) {
+            const product = productsData.find(p => p.id === productId);
+            if (!product) return;
+            const minOffer = product.offers.reduce((min, cur) => cur.price < min.price ? cur : min, product.offers[0]);
+            const now = new Date();
+            const hh = String(now.getHours()).padStart(2, '0');
+            const mm = String(now.getMinutes()).padStart(2, '0');
+
+            viewedHistory = viewedHistory.filter(entry => entry.productId !== product.id);
+            viewedHistory.unshift({
+                entryId: `${product.id}-${Date.now()}`,
+                productId: product.id,
+                name: product.name,
+                category: product.category,
+                minPrice: minOffer.price,
+                bestSeller: minOffer.shopName,
+                time: `${hh}:${mm}`
+            });
+
+            if (viewedHistory.length > 20) {
+                viewedHistory.length = 20;
+            }
+
+            if (profileState.activeSection === 'history') {
+                renderProfileSection();
+            }
+        }
+
+        function deleteViewedItem(entryId) {
+            const removed = viewedHistory.find(entry => entry.entryId === entryId);
+            viewedHistory = viewedHistory.filter(entry => entry.entryId !== entryId);
+            renderProfileSection();
+            naraHeiLogger.log('delete_viewed_item', 'product', removed ? removed.name : entryId);
+        }
+
+        function clearViewedHistory() {
+            viewedHistory = [];
+            renderProfileSection();
+            naraHeiLogger.log('clear_viewed_history', 'user_viewed_history', naraHeiLogger.actorId);
+        }
+
+        function getRecentSearches(limit = 5) {
+            return searchHistory.slice(0, limit);
+        }
+
+        function closeAllRecentSearchDropdowns() {
+            document.querySelectorAll('.recent-search-dropdown').forEach(el => el.classList.remove('open'));
+        }
+
+        function renderRecentSearchDropdown(sourcePage) {
+            const dropdown = document.getElementById(`${sourcePage}-recent-dropdown`);
+            const input = document.getElementById(`${sourcePage}-search-input`);
+            if (!dropdown || !input) return;
+
+            const recent = getRecentSearches(5);
+            if (recent.length === 0) {
+                dropdown.innerHTML = `
+                    <div class="recent-search-header"><span>Последние запросы (до 5)</span></div>
+                    <div class="recent-search-item" style="cursor: default;">
+                        <span class="recent-search-meta">История запросов пока пуста</span>
+                    </div>
+                `;
+                dropdown.classList.add('open');
+                return;
+            }
+
+            dropdown.innerHTML = `
+                <div class="recent-search-header"><span>Последние запросы (${recent.length} из 5)</span></div>
+                ${recent.map(item => `
+                    <button type="button" class="recent-search-item" data-query="${encodeURIComponent(item.query)}" data-category="${encodeURIComponent(item.category)}" data-source="${sourcePage}">
+                        <span class="recent-search-query">${item.query}</span>
+                        <span class="recent-search-meta">${item.category} · ${item.time}</span>
+                    </button>
+                `).join('')}
+            `;
+
+            dropdown.querySelectorAll('.recent-search-item[data-query]').forEach(btn => {
+                btn.addEventListener('mousedown', function(ev) {
+                    ev.preventDefault();
+                    const q = decodeURIComponent(this.getAttribute('data-query') || '');
+                    const cat = decodeURIComponent(this.getAttribute('data-category') || 'Все категории');
+                    const srcPage = this.getAttribute('data-source') || sourcePage;
+                    input.value = q;
+                    if (srcPage === 'home') {
+                        const sel = document.getElementById('home-category-select');
+                        if (sel && Array.from(sel.options).some(o => o.text === cat || o.value === cat)) sel.value = cat;
+                    } else if (srcPage === 'catalog') {
+                        const sel = document.getElementById('catalog-category-select');
+                        if (sel && Array.from(sel.options).some(o => o.text === cat || o.value === cat)) sel.value = cat;
+                    } else if (srcPage === 'favorites') {
+                        const sel = document.getElementById('fav-category-select');
+                        if (sel && Array.from(sel.options).some(o => o.text === cat || o.value === cat)) sel.value = cat;
+                    }
+                    closeAllRecentSearchDropdowns();
+                    handleSearch(srcPage);
+                });
+            });
+
+            dropdown.classList.add('open');
+        }
+
+        function initSearchInputsEnhancements() {
+            const pages = ['home', 'catalog', 'favorites', 'profile'];
+            pages.forEach(srcPage => {
+                const input = document.getElementById(`${srcPage}-search-input`);
+                if (!input) return;
+
+                input.addEventListener('focus', () => {
+                    renderRecentSearchDropdown(srcPage);
+                });
+
+                input.addEventListener('click', () => {
+                    renderRecentSearchDropdown(srcPage);
+                });
+
+                input.addEventListener('blur', () => {
+                    setTimeout(() => {
+                        const dropdown = document.getElementById(`${srcPage}-recent-dropdown`);
+                        if (dropdown && !dropdown.contains(document.activeElement)) {
+                            dropdown.classList.remove('open');
+                        }
+                    }, 120);
+                });
+
+                input.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        closeAllRecentSearchDropdowns();
+                        handleSearch(srcPage);
+                    } else if (e.key === 'Escape') {
+                        closeAllRecentSearchDropdowns();
+                    }
+                });
+            });
+
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.search-input-wrap')) {
+                    closeAllRecentSearchDropdowns();
+                }
+            });
+        }
+
+        let isHandlingPopState = false;
+        let navStack = ['home'];
+
+        function syncViewState(pageId, recordHistoryEntry = true) {
+            const targetPage = document.getElementById('page-' + pageId);
+            if (!targetPage) return;
+
+            document.querySelectorAll('.page').forEach(page => page.classList.remove('active'));
+            document.querySelectorAll('nav button').forEach(btn => btn.classList.remove('active'));
+
+            targetPage.classList.add('active');
+            const navBtn = document.getElementById('btn-' + pageId);
+            if (navBtn) navBtn.classList.add('active');
+
+            if (pageId === 'catalog') {
+                renderCatalog();
+            } else if (pageId === 'product') {
+                renderProductDetails(selectedProductId);
+                recordViewedProduct(selectedProductId);
+            } else if (pageId === 'favorites') {
+                renderCompareTable();
+                renderWatchlist();
+            } else if (pageId === 'profile') {
+                renderProfileSection();
+            }
+
+            window.scrollTo({top: 0, behavior: 'smooth'});
+
+            if (recordHistoryEntry && !isHandlingPopState) {
+                const currentTop = navStack[navStack.length - 1];
+                if (currentTop !== pageId) {
+                    navStack.push(pageId);
+                    try {
+                        window.history.pushState({ naraHeiPage: pageId, stackDepth: navStack.length }, '', `#${pageId}`);
+                    } catch (err) {}
+                }
+            }
+
+            naraHeiLogger.log('navigate_page', 'page', pageId);
+        }
+
+        function initBrowserBackNavigation() {
+            try {
+                window.history.replaceState({ naraHeiPage: 'home', stackDepth: 1 }, '', '#home');
+            } catch (err) {}
+
+            window.addEventListener('popstate', (event) => {
+                isHandlingPopState = true;
+                let prevPage = 'home';
+
+                if (event.state && event.state.naraHeiPage) {
+                    prevPage = event.state.naraHeiPage;
+                    if (navStack.length > 1) {
+                        navStack.pop();
+                    }
+                } else if (navStack.length > 1) {
+                    navStack.pop();
+                    prevPage = navStack[navStack.length - 1] || 'home';
+                } else {
+                    const hashPage = (window.location.hash || '').replace('#', '');
+                    if (['home', 'catalog', 'product', 'favorites', 'profile'].includes(hashPage)) {
+                        prevPage = hashPage;
+                    }
+                    try {
+                        window.history.pushState({ naraHeiPage: 'home', stackDepth: 1 }, '', '#home');
+                    } catch (err) {}
+                }
+
+                syncViewState(prevPage, false);
+                isHandlingPopState = false;
+            });
+        }
+
+        function showPage(pageId) {
+            syncViewState(pageId, true);
+        }
+
+        function renderCompareTable() {
+            const headerRow = document.getElementById('compare-header');
+            const priceRow = document.getElementById('compare-price');
+            const sellerRow = document.getElementById('compare-seller');
+            const actionRow = document.getElementById('compare-action');
+
+            document.getElementById('compare-count').innerText = compareList.length;
+
+            headerRow.innerHTML = '<th>Параметр</th>';
+            priceRow.innerHTML = '<td><b>Минимальная цена</b></td>';
+            sellerRow.innerHTML = '<td><b>Продавец</b></td>';
+            actionRow.innerHTML = '<td><b>Действие</b></td>';
+
+            const { category, query } = getFilteredFavoritesContext();
+            const visibleCompare = compareList.filter(item => {
+                const itemCat = item.category || 'Все категории';
+                const matchesCategory = category === 'Все категории' || itemCat === category;
+                const matchesQuery = !query || item.name.toLowerCase().includes(query);
+                return matchesCategory && matchesQuery;
+            });
+
+            if (visibleCompare.length === 0) {
+                headerRow.innerHTML += '<th colspan="3">Список сравнения пуст</th>';
+                return;
+            }
+
+            visibleCompare.forEach(item => {
+                headerRow.innerHTML += `<th>${item.name}</th>`;
+                priceRow.innerHTML += `<td><div class="price-tag">${item.price}</div></td>`;
+                sellerRow.innerHTML += `<td>${item.seller}</td>`;
+                actionRow.innerHTML += `<td><button class="btn btn-secondary btn-sm" onclick="removeFromCompare(${item.id})">Удалить</button></td>`;
+            });
+        }
+
+        function addToCompare(name, price, seller) {
+            const matchedProduct = productsData.find(p => p.name === name);
+            const newItem = {
+                id: Date.now(),
+                productId: matchedProduct ? matchedProduct.id : null,
+                name: name,
+                category: matchedProduct ? matchedProduct.category : 'Все категории',
+                price: price,
+                seller: seller
+            };
+            compareList.push(newItem);
+            renderCompareTable();
+
+            naraHeiLogger.log('add_to_compare', 'product', name, { price: price, seller: seller });
+        }
+
+        function removeFromCompare(id) {
+            const removedItem = compareList.find(item => item.id === id);
+            compareList = compareList.filter(item => item.id !== id);
+            renderCompareTable();
+
+            naraHeiLogger.log('remove_from_compare', 'product', removedItem ? removedItem.name : String(id));
+        }
+
+        function handleSearch(sourcePage) {
+            const inputEl = document.getElementById(`${sourcePage}-search-input`);
+            const query = inputEl ? inputEl.value.trim() : '';
+
+            if (sourcePage === 'home') {
+                const homeCat = document.getElementById('home-category-select')?.value || 'Все категории';
+                const catSelect = document.getElementById('catalog-category-select');
+                const catSearchInput = document.getElementById('catalog-search-input');
+                if (catSelect) catSelect.value = homeCat;
+                if (catSearchInput) catSearchInput.value = query;
+                recordSearchHistory(query, homeCat, sourcePage);
+                naraHeiLogger.log('search_submit', 'search_query', query, { sourcePage: sourcePage, category: homeCat });
+                renderCatalog();
+                showPage('catalog');
+                return;
+            }
+
+            if (sourcePage === 'catalog') {
+                const cat = document.getElementById('catalog-category-select')?.value || 'Все категории';
+                recordSearchHistory(query, cat, sourcePage);
+                naraHeiLogger.log('search_submit', 'search_query', query, { sourcePage: sourcePage, category: cat });
+                renderCatalog();
+                return;
+            }
+
+            if (sourcePage === 'favorites') {
+                const favCat = document.getElementById('fav-category-select')?.value || 'Все категории';
+                recordSearchHistory(query, favCat, sourcePage);
+                naraHeiLogger.log('search_submit', 'search_query', query, { sourcePage: sourcePage, category: favCat });
+                renderCompareTable();
+                renderWatchlist();
+                return;
+            }
+
+            if (sourcePage === 'profile') {
+                const qLower = query.toLowerCase();
+                let targetSection = 'profile_settings';
+                if (qLower.includes('уведом') || qLower.includes('push') || qLower.includes('скид')) {
+                    targetSection = 'notifications';
+                } else if (qLower.includes('истор') || qLower.includes('поиск') || qLower.includes('просмотр')) {
+                    targetSection = 'history';
+                }
+                switchProfileSection(targetSection);
+                naraHeiLogger.log('search_submit', 'search_query', query, { sourcePage: sourcePage, targetSection: targetSection });
+                return;
+            }
+
+            naraHeiLogger.log('search_submit', 'search_query', query, { sourcePage: sourcePage });
+        }
+
+        function applyFilters() {
+            const priceFrom = document.getElementById('filter-price-from').value;
+            const priceTo = document.getElementById('filter-price-to').value;
+
+            renderCatalog();
+
+            naraHeiLogger.log('apply_filters', 'filter_form', 'catalog_filters', {
+                priceFrom: priceFrom,
+                priceTo: priceTo,
+                activeShops: getActiveShopKeys()
+            });
+        }
+
+        function handleFilterChange(shopId, isChecked) {
+            renderCatalog();
+            naraHeiLogger.log('toggle_filter_checkbox', 'filter', shopId, { checked: isChecked });
+        }
+
+        function handleFavoriteAdd(productName) {
+            const product = productsData.find(p => p.name === productName);
+            if (product) {
+                toggleFavoriteProduct(product.id);
+                return;
+            }
+            naraHeiLogger.log('add_to_favorites', 'product', productName);
+        }
+
+        function handleMerchantRedirect(merchantName) {
+            naraHeiLogger.log('merchant_redirect', 'retailer', merchantName);
+            alert(`Переход в ${merchantName}`);
+        }
+
+        function saveProfileSettings() {
+            const email = document.getElementById('profile-email').value.trim();
+            const notify = document.getElementById('profile-notify-checkbox').checked;
+
+            if (!email || !email.includes('@')) {
+                naraHeiLogger.log('save_profile_settings', 'user_profile', naraHeiLogger.actorId, { email: email }, 'validation_error');
+                alert('Введите корректный Email адресат');
+                return;
+            }
+
+            profileState.email = email;
+            profileState.emailNotifyEnabled = notify;
+
+            naraHeiLogger.log('save_profile_settings', 'user_profile', naraHeiLogger.actorId, {
+                email: email,
+                notificationsEnabled: notify
+            });
+            alert('Настройки сохранены');
+        }
+
+        function setGrid(visible) {
+            const overlay = document.getElementById('gridOverlay');
+            const btn = document.getElementById('gridToggle');
+
+            overlay.classList.toggle('active', visible);
+            btn.classList.toggle('active', visible);
+            btn.setAttribute('aria-pressed', String(visible));
+            document.getElementById('gridToggleText').textContent = visible ? 'Скрыть сетку' : 'Показать сетку';
+
+            try { localStorage.setItem('showGrid', visible ? '1' : '0'); } catch (e) {}
+        }
+
+        function toggleGrid() {
+            setGrid(!document.getElementById('gridOverlay').classList.contains('active'));
+        }
+
+        document.getElementById('gridToggle').addEventListener('click', toggleGrid);
+
+        document.addEventListener('keydown', e => {
+            if (e.key.toLowerCase() !== 'g' || e.ctrlKey || e.metaKey || e.altKey) return;
+            if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+            toggleGrid();
+        });
+
+        renderCatalog();
+        renderProductDetails(selectedProductId);
+        renderCompareTable();
+        renderWatchlist();
+        renderProfileSection();
+        initSearchInputsEnhancements();
+        initBrowserBackNavigation();
+        naraHeiLogger.log('app_init', 'session', naraHeiLogger.sessionId);
+
+        try { setGrid(localStorage.getItem('showGrid') === '1'); } catch (e) {}
+    
+        const STORAGE_KEY = 'nara_hei_state_v1';
+        const MAX_COMPARE_ITEMS = 5;
+        let catalogSortMode = 'popular';
+        let catalogViewMode = 'grid';
+        let priceHistoryPeriod = '3M';
+        let lastChartPoints = [];
+        let noticeTimer = null;
+
+        function showAppNotice(message) {
+            const el = document.getElementById('appNotice');
+            if (!el) return;
+            el.textContent = message;
+            el.classList.add('show');
+            if (noticeTimer) clearTimeout(noticeTimer);
+            noticeTimer = setTimeout(() => {
+                el.classList.remove('show');
+            }, 3200);
+        }
+
+        function saveStateToStorage() {
+            try {
+                const payload = {
+                    compareList,
+                    watchlist,
+                    viewedHistory,
+                    searchHistory,
+                    profileState,
+                    catalogSortMode,
+                    catalogViewMode,
+                    priceHistoryPeriod
+                };
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+            } catch (e) {}
+        }
+
+        function loadStateFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return;
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed.compareList)) compareList = parsed.compareList.slice(0, MAX_COMPARE_ITEMS);
+                if (Array.isArray(parsed.watchlist)) watchlist = parsed.watchlist;
+                if (Array.isArray(parsed.viewedHistory)) viewedHistory = parsed.viewedHistory;
+                if (Array.isArray(parsed.searchHistory)) searchHistory = parsed.searchHistory.slice(0, 5);
+                if (parsed.profileState && typeof parsed.profileState === 'object') {
+                    profileState = { ...profileState, ...parsed.profileState };
+                }
+                if (parsed.catalogSortMode) catalogSortMode = parsed.catalogSortMode;
+                if (parsed.catalogViewMode) catalogViewMode = parsed.catalogViewMode;
+                if (parsed.priceHistoryPeriod) priceHistoryPeriod = parsed.priceHistoryPeriod;
+            } catch (e) {}
+        }
+
+        function handleCatalogSortChange(mode) {
+            catalogSortMode = mode;
+            saveStateToStorage();
+            renderCatalog();
+            naraHeiLogger.log('sort_catalog', 'catalog', mode);
+        }
+
+        function setCatalogViewMode(mode) {
+            catalogViewMode = mode === 'list' ? 'list' : 'grid';
+            const gridEl = document.getElementById('catalog-product-grid');
+            const gridBtn = document.getElementById('view-mode-grid-btn');
+            const listBtn = document.getElementById('view-mode-list-btn');
+            if (gridEl) {
+                gridEl.classList.toggle('list-mode', catalogViewMode === 'list');
+            }
+            if (gridBtn) {
+                gridBtn.className = catalogViewMode === 'grid' ? 'btn btn-sm btn-active-tab' : 'btn btn-sm btn-secondary';
+            }
+            if (listBtn) {
+                listBtn.className = catalogViewMode === 'list' ? 'btn btn-sm btn-active-tab' : 'btn btn-sm btn-secondary';
+            }
+            saveStateToStorage();
+            naraHeiLogger.log('switch_catalog_view', 'catalog', catalogViewMode);
+        }
+
+        function getDiscountPercent(product) {
+            const maxOffer = product.offers.reduce((max, cur) => cur.price > max.price ? cur : max, product.offers[0]);
+            const minOffer = product.offers.reduce((min, cur) => cur.price < min.price ? cur : min, product.offers[0]);
+            if (!maxOffer || maxOffer.price <= 0) return 0;
+            return Math.round(((maxOffer.price - minOffer.price) / maxOffer.price) * 100);
+        }
+
+        const _origGetFilteredProducts = getFilteredProducts;
+        getFilteredProducts = function() {
+            const baseList = _origGetFilteredProducts();
+            const countEl = document.getElementById('catalog-results-count');
+            if (countEl) countEl.textContent = `Найдено: ${baseList.length}`;
+
+            const sorted = [...baseList];
+            if (catalogSortMode === 'price_asc') {
+                sorted.sort((a, b) => a.displayPrice - b.displayPrice);
+            } else if (catalogSortMode === 'price_desc') {
+                sorted.sort((a, b) => b.displayPrice - a.displayPrice);
+            } else if (catalogSortMode === 'discount') {
+                sorted.sort((a, b) => getDiscountPercent(b) - getDiscountPercent(a));
+            }
+            return sorted;
+        };
+
+        const _origAddToCompare = addToCompare;
+        addToCompare = function(name, price, seller) {
+            if (compareList.length >= MAX_COMPARE_ITEMS) {
+                showAppNotice(`Лимит сравнения: максимум ${MAX_COMPARE_ITEMS} товаров. Удалите один товар из таблицы сравнения.`);
+                naraHeiLogger.log('add_to_compare_limit', 'compare_list', name, { max: MAX_COMPARE_ITEMS }, 'limit_reached');
+                return;
+            }
+            _origAddToCompare(name, price, seller);
+            saveStateToStorage();
+            showAppNotice(`Добавлено в сравнение: ${name} (${compareList.length}/${MAX_COMPARE_ITEMS})`);
+        };
+
+        const _origRemoveFromCompare = removeFromCompare;
+        removeFromCompare = function(id) {
+            _origRemoveFromCompare(id);
+            saveStateToStorage();
+        };
+
+        const _origToggleFavoriteProduct = toggleFavoriteProduct;
+        toggleFavoriteProduct = function(productId) {
+            _origToggleFavoriteProduct(productId);
+            saveStateToStorage();
+        };
+
+        const _origRemoveFromWatchlist = removeFromWatchlist;
+        removeFromWatchlist = function(productId) {
+            _origRemoveFromWatchlist(productId);
+            saveStateToStorage();
+        };
+
+        const _origRecordSearchHistory = recordSearchHistory;
+        recordSearchHistory = function(query, category, sourcePage) {
+            _origRecordSearchHistory(query, category, sourcePage);
+            saveStateToStorage();
+        };
+
+        const _origRecordViewedProduct = recordViewedProduct;
+        recordViewedProduct = function(productId) {
+            _origRecordViewedProduct(productId);
+            saveStateToStorage();
+        };
+
+        const _origSaveProfileSettings = saveProfileSettings;
+        saveProfileSettings = function() {
+            _origSaveProfileSettings();
+            saveStateToStorage();
+        };
+
+        const _origSaveNotificationSettings = saveNotificationSettings;
+        saveNotificationSettings = function() {
+            _origSaveNotificationSettings();
+            saveStateToStorage();
+        };
+
+        function buildPriceSeries(product, period) {
+            const periodConfig = {
+                '1M': { points: 8, stepDays: 4, label: '1 мес.' },
+                '3M': { points: 10, stepDays: 9, label: '3 мес.' },
+                '6M': { points: 12, stepDays: 15, label: '6 мес.' },
+                '1Y': { points: 14, stepDays: 26, label: '1 год' },
+                'ALL': { points: 16, stepDays: 30, label: 'всё время' }
+            };
+            const cfg = periodConfig[period] || periodConfig['3M'];
+            const basePrice = product.minPrice || 200;
+            const now = new Date();
+            const series = [];
+
+            for (let i = cfg.points - 1; i >= 0; i--) {
+                const dt = new Date(now.getTime() - i * cfg.stepDays * 24 * 60 * 60 * 1000);
+                const wave = Math.sin((i + product.name.length) * 1.15) * 0.12 + Math.cos(i * 0.65) * 0.06;
+                const price = Math.max(20, Math.round(basePrice * (1 + wave)));
+                const dd = String(dt.getDate()).padStart(2, '0');
+                const mm = String(dt.getMonth() + 1).padStart(2, '0');
+                series.push({
+                    label: `${dd}.${mm}`,
+                    price: price
+                });
+            }
+            if (series.length > 0) {
+                series[series.length - 1].price = basePrice;
+            }
+            return { points: series, periodLabel: cfg.label };
+        }
+
+        function setPriceHistoryPeriod(period) {
+            priceHistoryPeriod = period;
+            document.querySelectorAll('#price-period-buttons .period-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.getAttribute('data-period') === period);
+            });
+            saveStateToStorage();
+            renderPriceHistoryChart(selectedProductId);
+            naraHeiLogger.log('select_price_period', 'product', selectedProductId, { period });
+        }
+
+        function renderPriceHistoryChart(productId, activeIndex = -1) {
+            const product = productsData.find(p => p.id === productId) || productsData[0];
+            const canvas = document.getElementById('priceHistoryCanvas');
+            const summaryEl = document.getElementById('product-price-history');
+            if (!canvas || !product) return;
+
+            const dpr = window.devicePixelRatio || 1;
+            const rect = canvas.getBoundingClientRect();
+            const cssWidth = Math.max(280, rect.width || canvas.parentElement.clientWidth - 16 || 600);
+            const cssHeight = 192;
+
+            canvas.width = Math.round(cssWidth * dpr);
+            canvas.height = Math.round(cssHeight * dpr);
+
+            const ctx = canvas.getContext('2d');
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.clearRect(0, 0, cssWidth, cssHeight);
+
+            const { points, periodLabel } = buildPriceSeries(product, priceHistoryPeriod);
+            const prices = points.map(p => p.price);
+            const minP = Math.min(...prices);
+            const maxP = Math.max(...prices);
+
+            if (summaryEl) {
+                summaryEl.textContent = `Период (${periodLabel}): минимум ${minP} ₽ · максимум ${maxP} ₽ · текущая от ${product.minPrice} ₽`;
+            }
+
+            const padLeft = 48;
+            const padRight = 18;
+            const padTop = 18;
+            const padBottom = 28;
+            const plotW = Math.max(40, cssWidth - padLeft - padRight);
+            const plotH = Math.max(40, cssHeight - padTop - padBottom);
+            const spanP = Math.max(1, maxP - minP);
+
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1;
+            ctx.font = '11px system-ui, sans-serif';
+            ctx.fillStyle = '#64748b';
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
+
+            for (let g = 0; g <= 3; g++) {
+                const ratio = g / 3;
+                const y = padTop + plotH * ratio;
+                const val = Math.round(maxP - spanP * ratio);
+                ctx.beginPath();
+                ctx.moveTo(padLeft, y);
+                ctx.lineTo(padLeft + plotW, y);
+                ctx.stroke();
+                ctx.fillText(`${val} ₽`, padLeft - 6, y);
+            }
+
+            const coords = points.map((pt, idx) => {
+                const x = points.length === 1
+                    ? padLeft + plotW / 2
+                    : padLeft + (idx / (points.length - 1)) * plotW;
+                const y = padTop + (1 - (pt.price - minP) / spanP) * plotH;
+                return { x, y, ...pt, index: idx };
+            });
+            lastChartPoints = coords;
+
+            ctx.beginPath();
+            coords.forEach((c, i) => {
+                if (i === 0) ctx.moveTo(c.x, c.y);
+                else ctx.lineTo(c.x, c.y);
+            });
+            ctx.strokeStyle = '#2563eb';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+
+            ctx.lineTo(coords[coords.length - 1].x, padTop + plotH);
+            ctx.lineTo(coords[0].x, padTop + plotH);
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(37, 99, 235, 0.12)';
+            ctx.fill();
+
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            ctx.fillStyle = '#64748b';
+            coords.forEach((c, idx) => {
+                if (idx % Math.max(1, Math.ceil(coords.length / 6)) === 0 || idx === coords.length - 1) {
+                    ctx.fillText(c.label, c.x, padTop + plotH + 6);
+                }
+                ctx.beginPath();
+                ctx.arc(c.x, c.y, idx === activeIndex ? 5.5 : 3.5, 0, Math.PI * 2);
+                ctx.fillStyle = idx === activeIndex ? '#16a34a' : '#2563eb';
+                ctx.fill();
+                ctx.fillStyle = '#64748b';
+            });
+        }
+
+        function initPriceHistoryCanvasEvents() {
+            const canvas = document.getElementById('priceHistoryCanvas');
+            const hoverEl = document.getElementById('price-chart-hover-info');
+            if (!canvas || !hoverEl) return;
+
+            canvas.addEventListener('mousemove', (e) => {
+                if (!lastChartPoints.length) return;
+                const rect = canvas.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                let nearestIdx = 0;
+                let bestDist = Infinity;
+                lastChartPoints.forEach((pt, idx) => {
+                    const d = Math.abs(pt.x - x);
+                    if (d < bestDist) {
+                        bestDist = d;
+                        nearestIdx = idx;
+                    }
+                });
+                const chosen = lastChartPoints[nearestIdx];
+                if (chosen) {
+                    hoverEl.textContent = `Дата: ${chosen.label} · Цена: ${chosen.price} ₽`;
+                    renderPriceHistoryChart(selectedProductId, nearestIdx);
+                }
+            });
+
+            canvas.addEventListener('mouseleave', () => {
+                hoverEl.textContent = 'Наведите на точку графика для просмотра даты и цены';
+                renderPriceHistoryChart(selectedProductId, -1);
+            });
+
+            window.addEventListener('resize', () => {
+                if (document.getElementById('page-product')?.classList.contains('active')) {
+                    renderPriceHistoryChart(selectedProductId, -1);
+                }
+            });
+        }
+
+        const _origRenderProductDetails = renderProductDetails;
+        renderProductDetails = function(productId) {
+            _origRenderProductDetails(productId);
+            document.querySelectorAll('#price-period-buttons .period-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.getAttribute('data-period') === priceHistoryPeriod);
+            });
+            setTimeout(() => renderPriceHistoryChart(productId, -1), 0);
+        };
+
+        loadStateFromStorage();
+        const sortSelectEl = document.getElementById('catalog-sort-select');
+        if (sortSelectEl) sortSelectEl.value = catalogSortMode;
+        setCatalogViewMode(catalogViewMode);
+        initPriceHistoryCanvasEvents();
+        renderCatalog();
+        renderCompareTable();
+        renderWatchlist();
+        renderProfileSection();
+
+    
+        const productMetaMap = {
+            'coffee-1kg': {
+                brand: 'RoastCraft',
+                weight: '1000 г',
+                origin: 'Бразилия / Колумбия',
+                unitPrice: '45 ₽ / 100 г',
+                defaultTarget: 410
+            },
+            'tea-100g': {
+                brand: 'LeafReserve',
+                weight: '100 г',
+                origin: 'Цейлон (Шри-Ланка)',
+                unitPrice: '120 ₽ / 100 г',
+                defaultTarget: 105
+            },
+            'chocolate-dark': {
+                brand: 'CocoaPure',
+                weight: '90 г',
+                origin: 'Бельгия / Эквадор',
+                unitPrice: '94 ₽ / 100 г',
+                defaultTarget: 75
+            },
+            'gel-dish': {
+                brand: 'EcoClean',
+                weight: '500 мл',
+                origin: 'Россия',
+                unitPrice: '36 ₽ / 100 мл',
+                defaultTarget: 160
+            },
+            'cream-hand': {
+                brand: 'DermSoft',
+                weight: '75 мл',
+                origin: 'Франция',
+                unitPrice: '320 ₽ / 100 мл',
+                defaultTarget: 210
+            }
+        };
+
+        let targetPriceAlerts = {};
+        let currentGalleryIndex = 0;
+        const galleryLabels = ['Вид 1 (Упаковка)', 'Вид 2 (Состав и вес)', 'Вид 3 (Штрихкод и маркировка)'];
+
+        function loadStage2Extras() {
+            try {
+                const raw = localStorage.getItem('nara_hei_stage2_v1');
+                if (!raw) return;
+                const parsed = JSON.parse(raw);
+                if (parsed.targetPriceAlerts && typeof parsed.targetPriceAlerts === 'object') {
+                    targetPriceAlerts = parsed.targetPriceAlerts;
+                }
+            } catch (e) {}
+        }
+
+        function saveStage2Extras() {
+            try {
+                localStorage.setItem('nara_hei_stage2_v1', JSON.stringify({ targetPriceAlerts }));
+            } catch (e) {}
+        }
+
+        function selectProductGalleryView(idx, btnEl) {
+            currentGalleryIndex = idx;
+            document.querySelectorAll('#product-gallery-thumbs .gallery-thumb-btn').forEach((b, i) => {
+                b.classList.toggle('active', i === idx);
+            });
+            const product = productsData.find(p => p.id === selectedProductId) || productsData[0];
+            const captionEl = document.getElementById('product-gallery-caption');
+            if (captionEl && product) {
+                captionEl.textContent = `${product.name} — ${galleryLabels[idx] || galleryLabels[0]}`;
+            }
+            naraHeiLogger.log('select_gallery_view', 'product', selectedProductId, { viewIndex: idx, label: galleryLabels[idx] });
+        }
+
+        function saveProductTargetPrice() {
+            const inputEl = document.getElementById('product-target-price-input');
+            const val = parseFloat(inputEl?.value);
+            if (!Number.isFinite(val) || val <= 0) {
+                showAppNotice('Введите корректную целевую цену больше 0 ₽');
+                naraHeiLogger.log('set_target_price', 'product', selectedProductId, { value: inputEl?.value }, 'validation_error');
+                return;
+            }
+            targetPriceAlerts[selectedProductId] = Math.round(val);
+            saveStage2Extras();
+
+            const product = productsData.find(p => p.id === selectedProductId);
+            const alreadyInWatch = isProductInWatchlist(selectedProductId);
+            if (!alreadyInWatch && product) {
+                watchlist.push({
+                    productId: product.id,
+                    name: product.name,
+                    category: product.category,
+                    price: product.minPrice,
+                    trendText: product.trendText,
+                    pushEnabled: true,
+                    thresholdPercent: profileState.discountThreshold
+                });
+                saveStateToStorage();
+                renderWatchlist();
+            }
+
+            showAppNotice(`Целевой порог для «${product ? product.name : selectedProductId}»: ${targetPriceAlerts[selectedProductId]} ₽`);
+            naraHeiLogger.log('set_target_price', 'product', selectedProductId, { targetPrice: targetPriceAlerts[selectedProductId] });
+        }
+
+        const _origRenderProductDetailsStage2 = renderProductDetails;
+        renderProductDetails = function(productId) {
+            _origRenderProductDetailsStage2(productId);
+            const product = productsData.find(p => p.id === productId) || productsData[0];
+            const meta = productMetaMap[product.id] || {
+                brand: 'Ритейл',
+                weight: '—',
+                origin: '—',
+                unitPrice: '—',
+                defaultTarget: Math.max(10, Math.round(product.minPrice * 0.9))
+            };
+
+            const captionEl = document.getElementById('product-gallery-caption');
+            if (captionEl) {
+                captionEl.textContent = `${product.name} — ${galleryLabels[currentGalleryIndex] || galleryLabels[0]}`;
+            }
+
+            const specsEl = document.getElementById('product-specs-grid');
+            if (specsEl) {
+                specsEl.innerHTML = `
+                    <div class="product-spec-item"><span class="text-muted">Бренд:</span><b>${meta.brand}</b></div>
+                    <div class="product-spec-item"><span class="text-muted">Объём / вес:</span><b>${meta.weight}</b></div>
+                    <div class="product-spec-item"><span class="text-muted">Происхождение:</span><b>${meta.origin}</b></div>
+                    <div class="product-spec-item"><span class="text-muted">Удельная цена:</span><b>${meta.unitPrice}</b></div>
+                `;
+            }
+
+            const targetInput = document.getElementById('product-target-price-input');
+            if (targetInput) {
+                const savedTarget = targetPriceAlerts[product.id];
+                targetInput.value = savedTarget != null ? savedTarget : meta.defaultTarget;
+            }
+        };
+
+        const _origRenderLogDrawerStage2 = renderLogDrawer;
+        renderLogDrawer = function() {
+            _origRenderLogDrawerStage2();
+            const logs = window._appLogs || [];
+            const sumEl = document.getElementById('logSessionSummary');
+            const lastEl = document.getElementById('logLastActionSummary');
+            if (sumEl) {
+                sumEl.textContent = `Сессия: ${naraHeiLogger.sessionId} · Событий: ${logs.length}`;
+            }
+            if (lastEl) {
+                const last = logs[logs.length - 1];
+                lastEl.textContent = last ? `Последнее: ${last.action} (${last.object.type})` : 'Последнее действие: —';
+            }
+        };
+
+        loadStage2Extras();
+        renderProductDetails(selectedProductId);
+        renderLogDrawer();
+
+    
+        function syncSearchClearButton(prefix) {
+            const input = document.getElementById(`${prefix}-search-input`);
+            const wrap = document.getElementById(`${prefix}-search-wrap`);
+            const btn = document.getElementById(`${prefix}-search-clear`);
+            if (!input || !btn) return;
+            const hasText = input.value.trim().length > 0;
+            btn.classList.toggle('visible', hasText);
+            if (wrap) wrap.classList.toggle('has-clear', hasText);
+        }
+
+        function clearPageSearchInput(prefix) {
+            const input = document.getElementById(`${prefix}-search-input`);
+            if (!input) return;
+            input.value = '';
+            syncSearchClearButton(prefix);
+            if (prefix === 'catalog') {
+                renderCatalog();
+            } else if (prefix === 'fav') {
+                renderCompareTable();
+                renderWatchlist();
+            }
+            naraHeiLogger.log('clear_search_input', 'search_input', prefix);
+        }
+
+        function clearCompareList() {
+            compareList = [];
+            saveStateToStorage();
+            renderCompareTable();
+            showAppNotice('Таблица сравнения очищена');
+            naraHeiLogger.log('clear_compare_list', 'compare_list', 'all');
+        }
+
+        const _origSwitchProfileSectionStage3 = switchProfileSection;
+        switchProfileSection = function(sectionId) {
+            _origSwitchProfileSectionStage3(sectionId);
+            saveStateToStorage();
+        };
+
+        ['home', 'catalog', 'fav', 'profile'].forEach(prefix => {
+            const inp = document.getElementById(`${prefix}-search-input`);
+            if (inp) {
+                inp.addEventListener('input', () => syncSearchClearButton(prefix));
+                syncSearchClearButton(prefix);
+            }
+        });
+
+
+        // Синхронизация товаров с FastAPI / SQLite (/api/products)
+        async function syncCatalogFromApi() {
+            try {
+                const resp = await fetch('/api/products');
+                if (!resp.ok) return;
+                const data = await resp.json();
+                if (!Array.isArray(data.items) || data.items.length === 0) return;
+
+                const mapped = data.items.map(row => ({
+                    id: row.id,
+                    name: row.name,
+                    category: row.category,
+                    barcode: row.barcode,
+                    minPrice: row.best_price ?? row.min_price,
+                    bestSeller: row.best_seller,
+                    trendText: row.trend_text,
+                    historyText: row.history_summary,
+                    offers: Array.isArray(row.offers) && row.offers.length > 0
+                        ? row.offers.map(o => ({
+                            shopKey: o.shop_key,
+                            shopName: o.shop_name,
+                            note: o.delivery_note,
+                            price: o.price
+                        }))
+                        : [{
+                            shopKey: 'shop_a',
+                            shopName: row.best_seller || 'Магазин А',
+                            note: 'В наличии',
+                            price: row.best_price ?? row.min_price
+                        }]
+                }));
+
+                productsData.length = 0;
+                mapped.forEach(item => productsData.push(item));
+
+                data.items.forEach(row => {
+                    if (!productMetaMap[row.id]) {
+                        productMetaMap[row.id] = {
+                            brand: row.brand || 'Ритейл',
+                            weight: row.weight_or_volume || '—',
+                            origin: row.origin || '—',
+                            unitPrice: row.unit_price_text || '—',
+                            defaultTarget: row.default_target_price || Math.max(10, Math.round((row.best_price ?? row.min_price) * 0.9))
+                        };
+                    }
+                });
+
+                renderCatalog();
+                renderProductDetails(selectedProductId);
+            } catch (_) {}
+        }
+
+        const _origSyncViewStateApi = syncViewState;
+        syncViewState = function(pageId, recordHistoryEntry = true) {
+            _origSyncViewStateApi(pageId, recordHistoryEntry);
+            if (pageId === 'catalog' || pageId === 'product') {
+                syncCatalogFromApi();
+            }
+        };
+
+        syncCatalogFromApi();
+
+        // Запись сессии и экспорт запускаемого сценария (.html)
+        (() => {
+            let recState = 'idle'; // 'idle' | 'recording' | 'paused'
+            let recordedSteps = [];
+            let lastEventTime = null;
+
+            const cycleBtn = document.getElementById('recCycleBtn');
+            const cycleText = document.getElementById('recCycleText');
+            const saveBtn = document.getElementById('recSaveBtn');
+
+            const targetUrl = window.location.href.startsWith('http')
+                ? window.location.href.split('#')[0]
+                : 'http://127.0.0.1:8000/';
+
+            function isRecorderControl(el) {
+                if (!el) return false;
+                return el === cycleBtn || el === saveBtn ||
+                    (el.closest && (el.closest('#recCycleBtn') || el.closest('#recSaveBtn')));
+            }
+
+            function buildCssSelector(el) {
+                if (!el || el === document.body || el === document.documentElement) return 'body';
+                if (el.id) return '#' + CSS.escape(el.id);
+
+                const parts = [];
+                let cur = el;
+                let depth = 0;
+                while (cur && cur.nodeType === 1 && cur !== document.body && depth < 6) {
+                    let part = cur.tagName.toLowerCase();
+                    if (cur.id) {
+                        parts.unshift('#' + CSS.escape(cur.id));
+                        break;
+                    }
+                    const parent = cur.parentElement;
+                    if (parent) {
+                        const siblings = Array.from(parent.children).filter(c => c.tagName === cur.tagName);
+                        if (siblings.length > 1) {
+                            part += ':nth-of-type(' + (siblings.indexOf(cur) + 1) + ')';
+                        }
+                    }
+                    parts.unshift(part);
+                    cur = parent;
+                    depth++;
+                }
+                return parts.join(' > ');
+            }
+
+            function updateRecorderUI() {
+                if (!cycleBtn || !cycleText || !saveBtn) return;
+                cycleBtn.classList.remove('is-recording', 'is-paused');
+
+                if (recState === 'idle') {
+                    cycleBtn.firstElementChild.className = '';
+                    cycleBtn.firstElementChild.textContent = '●';
+                    cycleText.textContent = 'Начать запись';
+                    saveBtn.disabled = true;
+                } else if (recState === 'recording') {
+                    cycleBtn.classList.add('is-recording');
+                    cycleBtn.firstElementChild.className = 'rec-dot';
+                    cycleBtn.firstElementChild.textContent = '';
+                    cycleText.textContent = 'Пауза (' + recordedSteps.length + ')';
+                    saveBtn.disabled = false;
+                } else if (recState === 'paused') {
+                    cycleBtn.classList.add('is-paused');
+                    cycleBtn.firstElementChild.className = 'rec-dot';
+                    cycleBtn.firstElementChild.textContent = '';
+                    cycleText.textContent = 'Продолжить запись (' + recordedSteps.length + ')';
+                    saveBtn.disabled = false;
+                }
+            }
+
+            function recordStep(step) {
+                if (recState !== 'recording') return;
+                if (isRecorderControl(step.element)) return;
+
+                const now = Date.now();
+                const delayMs = lastEventTime ? Math.min(Math.max(now - lastEventTime, 120), 4000) : 400;
+                lastEventTime = now;
+
+                const { element, ...cleanStep } = step;
+                recordedSteps.push({
+                    index: recordedSteps.length + 1,
+                    delayMs,
+                    ...cleanStep
+                });
+                updateRecorderUI();
+            }
+
+            document.addEventListener('click', (e) => {
+                if (recState !== 'recording') return;
+                if (isRecorderControl(e.target)) return;
+
+                const el = e.target.closest('button, a, input, select, textarea, [role="button"], .recent-search-item') || e.target;
+                recordStep({
+                    type: 'click',
+                    selector: buildCssSelector(el),
+                    text: (el.innerText || el.textContent || '').trim().slice(0, 80),
+                    onclickAttr: el.getAttribute ? (el.getAttribute('onclick') || '') : '',
+                    element: el
+                });
+            }, true);
+
+            document.addEventListener('change', (e) => {
+                if (recState !== 'recording') return;
+                const el = e.target;
+                if (!el || isRecorderControl(el)) return;
+
+                recordStep({
+                    type: 'change',
+                    selector: buildCssSelector(el),
+                    inputType: el.type || el.tagName.toLowerCase(),
+                    value: el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value,
+                    element: el
+                });
+            }, true);
+
+            document.addEventListener('keydown', (e) => {
+                if (recState !== 'recording') return;
+                const el = e.target;
+                if (!el || isRecorderControl(el)) return;
+
+                if (e.key === 'Enter') {
+                    recordStep({
+                        type: 'keydown',
+                        key: 'Enter',
+                        selector: buildCssSelector(el),
+                        value: 'value' in el ? el.value : '',
+                        element: el
+                    });
+                }
+            }, true);
+
+            function buildExecutableHtml(steps) {
+                const payloadObj = {
+                    app: 'Nara Hei',
+                    recordedAt: new Date().toISOString(),
+                    targetUrl: targetUrl,
+                    steps: steps
+                };
+
+                const payloadJson = JSON.stringify(payloadObj, null, 2)
+                    .replace(/</g, '\\u003c')
+                    .replace(/>/g, '\\u003e')
+                    .replace(/&/g, '\\u0026')
+                    .replace(/\u2028/g, '\\u2028')
+                    .replace(/\u2029/g, '\\u2029');
+
+                const closeScript = '<' + '/script>';
+
+                return [
+                    '<!DOCTYPE html>',
+                    '<html lang="ru">',
+                    '<head>',
+                    '  <meta charset="UTF-8" />',
+                    '  <title>Nara Hei — Записанный сценарий</title>',
+                    '  <style>',
+                    '    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #f8fafc; color: #0f172a; margin: 0; padding: 24px; }',
+                    '    .card { max-width: 860px; margin: 0 auto; background: #ffffff; border: 2px solid #cbd5e1; border-radius: 8px; padding: 20px; }',
+                    '    h2 { margin: 0 0 8px; font-size: 20px; }',
+                    '    h3 { margin: 16px 0 8px; font-size: 15px; }',
+                    '    .meta { color: #64748b; font-size: 13px; margin-bottom: 16px; }',
+                    '    .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }',
+                    '    button { background: #2563eb; color: #fff; border: 2px solid #2563eb; border-radius: 6px; padding: 8px 16px; font-size: 14px; font-weight: 600; cursor: pointer; }',
+                    '    button.sec { background: #f1f5f9; color: #0f172a; border-color: #cbd5e1; }',
+                    '    .steps-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }',
+                    '    .step-item { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 12px; font-size: 13px; }',
+                    '    pre { background: #0f172a; color: #e2e8f0; border-radius: 8px; padding: 12px; font-family: Consolas, Monaco, monospace; font-size: 12px; max-height: 300px; overflow: auto; white-space: pre-wrap; margin: 0; }',
+                    '  </style>',
+                    '</head>',
+                    '<body>',
+                    '  <div class="card">',
+                    '    <h2>Воспроизведение сценария Nara Hei</h2>',
+                    '    <div class="meta" id="metaLine"></div>',
+                    '    <div class="btns">',
+                    '      <button id="runBtn" type="button">Запустить сценарий</button>',
+                    '      <button id="autoBtn" class="sec" type="button">Автозапуск при открытии: ВКЛ</button>',
+                    '      <button id="openTargetBtn" class="sec" type="button">Открыть приложение</button>',
+                    '    </div>',
+                    '    <h3>Записанные действия</h3>',
+                    '    <div class="steps-list" id="stepsList"></div>',
+                    '    <h3>Лог выполнения</h3>',
+                    '    <pre id="replayLog">Ожидание запуска...</pre>',
+                    '  </div>',
+                    '  <script id="scenarioPayload" type="application/json">' + payloadJson + closeScript,
+                    '  <script>',
+                    '    (function() {',
+                    '      const rawEl = document.getElementById("scenarioPayload");',
+                    '      const logEl = document.getElementById("replayLog");',
+                    '      const metaEl = document.getElementById("metaLine");',
+                    '      const stepsListEl = document.getElementById("stepsList");',
+                    '      const runBtn = document.getElementById("runBtn");',
+                    '      const autoBtn = document.getElementById("autoBtn");',
+                    '      const openTargetBtn = document.getElementById("openTargetBtn");',
+                    '      let autoStart = true;',
+                    '      let scenario = { app: "Nara Hei", recordedAt: new Date().toISOString(), targetUrl: "http://127.0.0.1:8000/", steps: [] };',
+                    '',
+                    '      const writeLog = (msg) => {',
+                    '        if (!logEl) return;',
+                    '        logEl.textContent += (logEl.textContent === "Ожидание запуска..." ? "" : "\\n") + msg;',
+                    '        logEl.scrollTop = logEl.scrollHeight;',
+                    '      };',
+                    '',
+                    '      try {',
+                    '        if (rawEl && rawEl.textContent) {',
+                    '          scenario = JSON.parse(rawEl.textContent);',
+                    '        }',
+                    '      } catch (err) {',
+                    '        writeLog("Ошибка чтения данных сценария: " + err.message);',
+                    '      }',
+                    '',
+                    '      if (metaEl) {',
+                    '        const dtStr = scenario.recordedAt ? new Date(scenario.recordedAt).toLocaleString() : "";',
+                    '        metaEl.textContent = "Шагов: " + (scenario.steps ? scenario.steps.length : 0) + " · Адрес: " + (scenario.targetUrl || "") + (dtStr ? " · Записано: " + dtStr : "");',
+                    '      }',
+                    '',
+                    '      if (stepsListEl) {',
+                    '        const list = Array.isArray(scenario.steps) ? scenario.steps : [];',
+                    '        if (list.length === 0) {',
+                    '          stepsListEl.innerHTML = "<div class=\\"step-item\\">Действия не записаны</div>";',
+                    '        } else {',
+                    '          stepsListEl.innerHTML = list.map((st, idx) => {',
+                    '            const n = st.index || (idx + 1);',
+                    '            const label = st.type === "click" ? ("Клик: " + (st.text || st.selector))',
+                    '              : st.type === "change" ? ("Изменение " + st.selector + " -> " + JSON.stringify(st.value))',
+                    '              : ("Клавиша " + (st.key || "Enter") + " на " + st.selector);',
+                    '            return "<div class=\\"step-item\\"><b>#" + n + "</b> (" + (st.delayMs || 300) + " мс) — " + label.replace(/</g, "&lt;") + "</div>";',
+                    '          }).join("");',
+                    '        }',
+                    '      }',
+                    '',
+                    '      const wait = (ms) => new Promise(r => setTimeout(r, ms));',
+                    '',
+                    '      function findTargetElement(doc, step) {',
+                    '        if (step.selector) {',
+                    '          try {',
+                    '            const bySel = doc.querySelector(step.selector);',
+                    '            if (bySel) return bySel;',
+                    '          } catch (_) {}',
+                    '        }',
+                    '        if (step.onclickAttr) {',
+                    '          const byOnclick = Array.from(doc.querySelectorAll("[onclick]")).find(el => el.getAttribute("onclick") === step.onclickAttr);',
+                    '          if (byOnclick) return byOnclick;',
+                    '        }',
+                    '        if (step.text) {',
+                    '          const cleanText = step.text.replace(/\\s+/g, " ").trim();',
+                    '          const byText = Array.from(doc.querySelectorAll("button, a, [role=button]")).find(el => (el.innerText || "").replace(/\\s+/g, " ").trim() === cleanText);',
+                    '          if (byText) return byText;',
+                    '        }',
+                    '        return null;',
+                    '      }',
+                    '',
+                    '      function openTargetWindow(url) {',
+                    '        return window.open(url, "nara_hei_session_replay");',
+                    '      }',
+                    '',
+                    '      async function replayScenario() {',
+                    '        if (!logEl) return;',
+                    '        logEl.textContent = "";',
+                    '        const url = scenario.targetUrl || "http://127.0.0.1:8000/";',
+                    '        writeLog("Открываю окно приложения: " + url);',
+                    '        const targetWin = openTargetWindow(url);',
+                    '        if (!targetWin) {',
+                    '          writeLog("Браузер заблокировал окно. Нажмите «Запустить сценарий» или «Открыть приложение» и разрешите всплывающие окна.");',
+                    '          return;',
+                    '        }',
+                    '        let loaded = false;',
+                    '        let sameOrigin = true;',
+                    '        for (let i = 0; i < 40; i++) {',
+                    '          try {',
+                    '            if (targetWin.document && targetWin.document.readyState === "complete" && targetWin.document.body) {',
+                    '              loaded = true;',
+                    '              break;',
+                    '            }',
+                    '          } catch (_) {',
+                    '            sameOrigin = false;',
+                    '            loaded = true;',
+                    '            break;',
+                    '          }',
+                    '          await wait(250);',
+                    '        }',
+                    '        if (!loaded) {',
+                    '          writeLog("Окно открыто, но страница " + url + " не ответила. Проверьте, запущен ли локальный сервер.");',
+                    '          return;',
+                    '        }',
+                    '        await wait(600);',
+                    '        const stepsList = Array.isArray(scenario.steps) ? scenario.steps : [];',
+                    '        for (const step of stepsList) {',
+                    '          await wait(Math.min(Math.max(step.delayMs || 350, 250), 1500));',
+                    '          if (!sameOrigin) {',
+                    '            writeLog("[Шаг " + step.index + "] Открыт по file:// (разные источники): действие " + step.type + " -> " + (step.text || step.selector));',
+                    '            continue;',
+                    '          }',
+                    '          try {',
+                    '            const doc = targetWin.document;',
+                    '            const el = findTargetElement(doc, step);',
+                    '            if (!el) {',
+                    '              writeLog("[Шаг " + step.index + "] Элемент не найден (" + (step.text || step.selector) + ") — пропущено");',
+                    '              continue;',
+                    '            }',
+                    '            el.scrollIntoView({ behavior: "smooth", block: "center" });',
+                    '            if (step.type === "click") {',
+                    '              el.click();',
+                    '              writeLog("[Шаг " + step.index + "] Клик: " + (step.text || step.selector));',
+                    '            } else if (step.type === "change") {',
+                    '              if (el.type === "checkbox" || el.type === "radio") el.checked = Boolean(step.value);',
+                    '              else if ("value" in el) el.value = step.value ?? "";',
+                    '              el.dispatchEvent(new Event("input", { bubbles: true }));',
+                    '              el.dispatchEvent(new Event("change", { bubbles: true }));',
+                    '              writeLog("[Шаг " + step.index + "] Изменение " + step.selector + " -> " + JSON.stringify(step.value));',
+                    '            } else if (step.type === "keydown") {',
+                    '              if ("value" in el && step.value !== undefined) {',
+                    '                el.value = step.value;',
+                    '                el.dispatchEvent(new Event("input", { bubbles: true }));',
+                    '              }',
+                    '              el.dispatchEvent(new KeyboardEvent("keydown", { key: step.key || "Enter", bubbles: true }));',
+                    '              writeLog("[Шаг " + step.index + "] Клавиша " + (step.key || "Enter") + " на " + step.selector);',
+                    '            }',
+                    '          } catch (err) {',
+                    '            writeLog("[Шаг " + step.index + "] Ошибка: " + err.message);',
+                    '          }',
+                    '        }',
+                    '        writeLog("Воспроизведение сценария завершено.");',
+                    '      }',
+                    '',
+                    '      if (runBtn) runBtn.addEventListener("click", replayScenario);',
+                    '      if (openTargetBtn) {',
+                    '        openTargetBtn.addEventListener("click", function() {',
+                    '          openTargetWindow(scenario.targetUrl || "http://127.0.0.1:8000/");',
+                    '        });',
+                    '      }',
+                    '      if (autoBtn) {',
+                    '        autoBtn.addEventListener("click", function() {',
+                    '          autoStart = !autoStart;',
+                    '          autoBtn.textContent = "Автозапуск при открытии: " + (autoStart ? "ВКЛ" : "ВЫКЛ");',
+                    '        });',
+                    '      }',
+                    '      if (document.readyState === "complete") {',
+                    '        if (autoStart) setTimeout(replayScenario, 300);',
+                    '      } else {',
+                    '        window.addEventListener("load", function() { if (autoStart) setTimeout(replayScenario, 300); });',
+                    '      }',
+                    '    })();',
+                    '  ' + closeScript,
+                    '</body>',
+                    '</html>'
+                ].join('\n');
+            }
+
+            async function saveScenarioFile() {
+                const defaultName = 'Scenario_' + naraHeiLogger.sessionId + '_' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.html';
+                const htmlText = buildExecutableHtml(recordedSteps);
+                const blob = new Blob([htmlText], { type: 'text/html;charset=utf-8' });
+
+                if (window.showSaveFilePicker) {
+                    try {
+                        const handle = await window.showSaveFilePicker({
+                            suggestedName: defaultName,
+                            types: [{
+                                description: 'Запускаемый сценарий Nara Hei (.html)',
+                                accept: { 'text/html': ['.html'] }
+                            }]
+                        });
+                        const writable = await handle.createWritable();
+                        await writable.write(blob);
+                        await writable.close();
+                        return;
+                    } catch (err) {
+                        if (err && err.name === 'AbortError') return;
+                    }
+                }
+
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = defaultName;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            }
+
+            cycleBtn.addEventListener('click', () => {
+                if (recState === 'idle') {
+                    recordedSteps = [];
+                    lastEventTime = Date.now();
+                    recState = 'recording';
+                    naraHeiLogger.log('scenario_record_start', 'session_recorder', naraHeiLogger.sessionId);
+                } else if (recState === 'recording') {
+                    recState = 'paused';
+                    naraHeiLogger.log('scenario_record_pause', 'session_recorder', naraHeiLogger.sessionId, { stepsCount: recordedSteps.length });
+                } else if (recState === 'paused') {
+                    lastEventTime = Date.now();
+                    recState = 'recording';
+                    naraHeiLogger.log('scenario_record_resume', 'session_recorder', naraHeiLogger.sessionId, { stepsCount: recordedSteps.length });
+                }
+                updateRecorderUI();
+            });
+
+            saveBtn.addEventListener('click', async () => {
+                if (recState === 'idle') return;
+                recState = 'paused';
+                updateRecorderUI();
+                const totalSteps = recordedSteps.length;
+
+                try {
+                    await saveScenarioFile();
+                    naraHeiLogger.log('scenario_record_stop', 'session_recorder', naraHeiLogger.sessionId, { stepsCount: totalSteps });
+                } finally {
+                    recState = 'idle';
+                    recordedSteps = [];
+                    lastEventTime = null;
+                    updateRecorderUI();
+                }
+            });
+
+            updateRecorderUI();
+        })();
+
+    </script>
+    <div class="app-notice" id="appNotice" role="status" aria-live="polite"></div>
+</body>
+</html>

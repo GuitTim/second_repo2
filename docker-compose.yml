@@ -1,0 +1,11 @@
+services:
+  nara-hei:
+    build: .
+    image: nara-hei:latest
+    container_name: nara-hei
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./nara_hei.db:/app/nara_hei.db
+      - ./scenarios:/app/scenarios
+    restart: unless-stopped
